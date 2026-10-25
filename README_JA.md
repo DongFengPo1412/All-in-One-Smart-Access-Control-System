@@ -2,7 +2,7 @@
 
 STM32F103、K210顔処理、RFID・指紋モジュールを組み合わせた授業用入退室制御の試作機です。
 
-[简体中文](README.md) · [English](README_EN.md) · **日本語**
+[简体中文](README_ZH.md) · [English](README.md) · **日本語**
 
 **詳細：** [技術ノート](docs/technical-notes.ja.md) · [導入と操作](docs/setup.ja.md)
 

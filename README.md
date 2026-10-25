@@ -1,73 +1,73 @@
 # Three-Mode Access Control Prototype
 
-STM32F103 主控、K210 人脸协处理与 RFID／指纹模块组成的课程门禁原型。
+A course access-control prototype combining STM32F103, K210 face processing, RFID, and a fingerprint module.
 
-**简体中文** · [English](README_EN.md) · [日本語](README_JA.md)
+[简体中文](README_ZH.md) · **English** · [日本語](README_JA.md)
 
-**深入阅读：** [技术说明](docs/technical-notes.zh-CN.md) · [部署与操作](docs/setup.zh-CN.md)
+**Explore:** [Technical notes](docs/technical-notes.en.md) · [Setup and operation](docs/setup.en.md)
 
-系统把刷卡、指纹和人脸作为三条可独立触发的通行路径，由 STM32 处理菜单、凭证、显示和舵机动作。K210 使用现成 KPU 模型完成检测、对齐与特征比对；指纹特征提取和搜索由 AS608 模块执行。工程价值在外设协议、状态交互和跨设备集成，不是三种特征联合训练或三因素同时认证。
+Card, fingerprint, and face matching are alternative access paths. STM32 manages menus, credentials, display, and a servo; K210 runs existing KPU detection/alignment/feature models, while AS608 performs fingerprint feature extraction and search internally. The engineering focus is peripheral protocols, state interaction, and device integration, rather than jointly trained modalities or mandatory three-factor authentication.
 
-## 系统结构
+## System architecture
 
 ```mermaid
 flowchart LR
-    Card[RFID卡] --> RC[MFRC522 软件SPI]
+    Card[RFID card] --> RC[MFRC522 software SPI]
     RC --> MCU[STM32F103C8T6]
-    Finger[指纹] --> AS[AS608 USART1]
+    Finger[Fingerprint] --> AS[AS608 USART1]
     AS --> MCU
-    Camera[摄像头] --> KPU[K210 检测对齐与比对]
-    KPU -->|UART1到USART2 ASCII 1| MCU
-    MCU --> Servo[TIM4舵机]
-    MCU --> OLED[OLED与四键菜单]
-    MCU --> Flash[四个UID槽]
+    Camera[Camera] --> KPU[K210 detection alignment matching]
+    KPU -->|UART1 to USART2 ASCII 1| MCU
+    MCU --> Servo[TIM4 servo]
+    MCU --> OLED[OLED and four-key menu]
+    MCU --> Flash[Four UID slots]
 ```
 
-主机按分支轮询而非并发执行全部认证；任一路径成功可调用相同开锁函数。K210 的结果是单字节事件，不是带身份、校验和防重放的鉴权协议。
+Branches are polled rather than all authentication running concurrently. Any accepted path can call the same unlock routine. K210 sends a one-byte event, not an authenticated identity/checksum/replay-protected protocol.
 
-## 功能与具体实现
+## Features and implementation
 
-| 功能 | 当前工程 |
+| Feature | Current source |
 | :--- | :--- |
-| RFID开锁 | 请求卡片、一级防冲突读取4字节UID，与四个登记槽比较。 |
-| 指纹开锁／管理 | USART1 57600，模块内采图、特征生成、两次采集配准、模板存取和搜索；开锁分数严格大于100。 |
-| 人脸开锁／登记 | K210 YOLO2接口检测、五点仿射对齐、特征编码与库比较；最高分严格大于80时发送`1`，本板按键登记到SD。 |
-| 交互与存储 | OLED多页菜单、四键操作；UID存STM32 Flash，人脸特征存SD，指纹模板存模块。 |
-| 锁体演示 | TIM4_CH4两档PWM，开锁后阻塞等待3000 ms再复位；舵机模拟机构。 |
+| Card access | Request/level-one anticollision, four-byte UID comparison against four registered slots. |
+| Fingerprint access/management | USART1 at 57600; module capture, features, two captures/matching, template storage/search; unlock score strictly above 100. |
+| Face access/enrollment | K210 YOLO2 API, five-point affine alignment, encoded features/library comparison; score strictly above 80 sends `1`; local button saves to SD. |
+| Interaction/storage | OLED pages/four keys; UIDs in STM32 Flash, face features on SD, fingerprint templates in the module. |
+| Lock demonstration | Two TIM4_CH4 PWM settings, blocking 3000 ms hold, then reset; servo mock mechanism. |
 
-[协议、定时公式和调用关系](docs/technical-notes.zh-CN.md)。没有活体检测、加密凭证、双因素策略、防拆报警或安全等级评估的完成证据。
+[Protocols, timing, and source](docs/technical-notes.en.md). No completed liveness detection, encrypted credential storage, two-factor policy, tamper alarm, or security certification is established.
 
-## 展示与验证范围
+## Demonstration and validation
 
-![课程门禁实物台架](docs/images/demo_hardware_rig.png)
+![Course prototype](docs/images/demo_hardware_rig.png)
 
-[历史课程演示](https://www.bilibili.com/video/BV1qi3UzGEwH)与仓库照片展示样机；不据此声称小于100 ms、FAR／FRR或长期可靠性。
+[Historical demonstration](https://www.bilibili.com/video/BV1qi3UzGEwH) and photos show the prototype, not measured sub-100 ms latency, FAR/FRR, or long-term reliability.
 
-ARM GCC 13.3 编译并链接通过：text 19,952 B、data 128 B、bss 4,760 B；8 项独立二进制应答解析测试通过，K210 仅做语法检查。未烧录、加载 Maix 模型或重新实测。当前维护版基于课程 `7Project` 修订，已不再逐字节一致；未拼接 `6SmartGate` 功能。
+ARM GCC 13.3 compilation and linking passed: text 19,952 B, data 128 B, bss 4,760 B; eight binary-response parser cases passed, while K210 received syntax checks only. No flashing, Maix model loading or fresh hardware test occurred. Maintenance builds on course `7Project` and is no longer byte-identical; differing `6SmartGate` features were not merged.
 
-## 快速开始
+## Quick start
 
-1. 按[实际引脚表](docs/setup.zh-CN.md#hardware)接线；指纹是USART1，USART3为调试口。
-2. 用STM32CubeIDE导入`STM32_Project`，先核对工具链、Flash占用和接收中断，再构建／下载。
-3. K210需兼容Maix固件、摄像头、LCD、SD、三份模型及`/sd/data.txt`。模型说明指出需按设备机器码获取匹配加密模型。
-4. 用[分设备操作步骤](docs/setup.zh-CN.md)分别测试，不将两块板的程序合并烧录。
+1. Follow the [source-derived pin table](docs/setup.en.md#hardware): fingerprint uses USART1; USART3 is debug.
+2. Import `STM32_Project` into STM32CubeIDE, check toolchain/Flash usage/receive interrupts, then build and program.
+3. K210 needs compatible Maix firmware, camera, LCD, SD, three models, and `/sd/data.txt`. The supplied warning requires encrypted models matching each board's machine code.
+4. Follow [separate-device setup](docs/setup.en.md); the two applications are not one flash image.
 
-`.ioc`没有记录现有外设与72 MHz配置，直接重新生成会与手写工程不一致。
+The `.ioc` does not describe the current peripherals/72 MHz setup; regenerating it would not reproduce the handwritten source.
 
-## 当前限制与后续
+## Limits and next steps
 
-指纹应答、按键松开和舵机保持仍有阻塞等待；未证明硬实时或所有页面均可及时响应人脸事件。AS608 当前按边界、地址、长度和累加校验和解析二进制帧；UART 中断与外设时序仍需实机核查。
+Fingerprint responses, key release and servo holding still include blocking waits; hard-real-time behavior or prompt face events in every page is unverified. AS608 now validates binary-frame bounds, address, length and additive checksum; UART interrupts and peripheral timing still need hardware checks.
 
-程序链接区已限制为 36 KiB，以保留原 RFID UID 页；没有原子事务、掉电恢复或磨损均衡。K210 远程登记／清除路径仍未接通。后续核查 UART 时序、掉电行为、管理员权限与模型复现，再做定量识别／安全测试。[完整限制](docs/technical-notes.zh-CN.md#implementation-status)
+The linker now limits program Flash to 36 KiB to preserve the existing RFID UID page. Atomic updates, power-loss recovery and wear leveling remain absent. K210 remote enrollment/clearing is still disconnected. Next verify UART timing, power-loss behavior, administrator authorization and model setup before quantitative recognition/security tests. [Detailed limits](docs/technical-notes.en.md#implementation-status)
 
-## 团队与许可
+## Team and license
 
-历史文档列出的成员为 **刘超然、袁山林、陈高峰**。本页介绍团队系统；细化个人模块贡献需结合成员记录确认，不能把模块内部指纹算法、预训练模型或现成驱动都归于个人独立实现。
+Historical documentation lists **Chaoran Liu, Shanlin Yuan, and Gaofeng Chen**. This describes the team system; exact personal ownership requires member records. Module-internal fingerprint algorithms, pretrained models, and inherited drivers are not individual original implementations.
 
-仓库应用许可见[MIT](LICENSE)。ST HAL/CMSIS、带原作者说明的外设／Flash代码、Maix/KPU和加密模型分别保留其来源条件。[技术说明](docs/technical-notes.zh-CN.md) · [部署与操作](docs/setup.zh-CN.md)
+Application license: [MIT](LICENSE). ST HAL/CMSIS, attributed peripheral/Flash code, Maix/KPU, and encrypted models retain their source terms. [Technical notes](docs/technical-notes.en.md) · [Setup](docs/setup.en.md)
 
-## 维护修订（2026-10）
+## Maintenance revision (2026-10)
 
-修复指纹二进制应答的有界长度、地址和累加校验检查；接收长度改为16位，ISR发布独立快照并显式启用IDLE，USART2改用非阻塞确认发送及单次重装。AS608启动最多尝试5次，缺席时保留人脸/卡片路径并禁用指纹操作。
+Fingerprint ACKs now have bounded length, address and additive-checksum validation. Receive length is 16-bit; the ISR publishes a separate snapshot and IDLE is enabled explicitly. USART2 uses nonblocking best-effort acknowledgement and a single receive rearm. Startup attempts AS608 at most five times; absence disables fingerprint operations while preserving card/face paths.
 
-ARM GCC 13.3编译并链接通过：text 19,952 B、data 128 B、bss 4,760 B；8项独立应答解析用例经Clang编译为WebAssembly并在Node执行通过。K210仅做语法检查。没有烧录、外设测试或新增识别/性能结论。
+ARM GCC 13.3 compilation and linking pass: text 19,952 B, data 128 B, bss 4,760 B. Eight independent ACK parser cases compiled with Clang to WebAssembly pass in Node. K210 receives syntax checking only. No flashing, peripheral tests or new recognition/performance results.
