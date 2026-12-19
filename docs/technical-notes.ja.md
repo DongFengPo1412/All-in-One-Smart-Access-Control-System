@@ -9,7 +9,7 @@
 | 部分 | ソース・役割 |
 | :--- | :--- |
 | 主処理 | [main.c](../STM32_Project/Core/Src/main.c)：初期化、6ページ、3経路、登録削除。 |
-| UART | [usart.c](../STM32_Project/Core/Src/usart.c)、[割込み](../STM32_Project/Core/Src/stm32f1xx_it.c)：指紋受信・顔フラグ。 |
+| UART | [usart.c](../STM32_Project/Core/Src/usart.c)、[割込み](../STM32_Project/Core/Src/stm32f1xx_it.c)：指紋受信・顔認識イベント。 |
 | 機器 | [AS608.c](../STM32_Project/Core/Src/AS608.c)、[RC522.c](../STM32_Project/Core/Src/RC522.c)：パケット・レジスタ。 |
 | UI・実行 | [OLED.c](../STM32_Project/Core/Src/OLED.c)、[key.c](../STM32_Project/Core/Src/key.c)、[Servo.c](../STM32_Project/Core/Src/Servo.c)、[tim.c](../STM32_Project/Core/Src/tim.c)。 |
 | 保存 | [myflash.c](../STM32_Project/Core/Src/myflash.c)、[定数](../STM32_Project/Core/Inc/myflash.h)。 |
@@ -50,7 +50,9 @@ CCR50/175は0.5/1.75 msで、旧CCR500/1500や校正済み0°/90°ではあり�
 
 ## 主ループと設計上の制約
 
-page0はface_flag、キー、カード、カードなしなら指紋を調べます。page1は4管理項目、page2–5はカード・指紋の追加削除です。キーは20 ms待って解放までブロックし、応答・失敗表示も待ちます。
+page0は最新の顔認識イベント、キー、カード、カードなしなら指紋を調べます。page1は4管理項目、page2–5はカード・指紋の追加削除です。キーは20 ms待って解放までブロックし、応答・失敗表示も待ちます。
+
+解錠画面では受信から 1 秒未満の顔認識イベントを一度だけ処理し、画面を離れると保留分を破棄します。指紋削除は AS608 の応答が `0x00` のときだけ成功と表示し、拒否と応答不成立を区別します。
 
 指紋ACKに対し長さ、アドレス、加算検査符号を有界に検査します。受信長は16ビットとし、ISRは独立スナップショットを公開、IDLEを明示的に有効化しました。USART2は非ブロッキングの確認送信と1回の受信再設定を使用します。AS608起動は最大5回で、未接続時は指紋操作を無効にしてカード・顔経路を維持します。
 
@@ -60,7 +62,7 @@ OLEDはPB6/7ソフト時序、書込0x78、ACK無検査で、ハードI2Cでは�
 
 ## 検証と未完成部分
 
-ARM GCC 13.3でコンパイルとリンクに成功しました。text 19,952 B、data 128 B、bss 4,760 Bです。ClangでWebAssemblyにした独立ACK解析テスト8件がNodeで通過しました。K210は構文検査のみです。書込・周辺実測・新たな認識性能評価は行っていません。
+STM32 ファームウェアは ARM GCC 13.3 でビルドしました（text 20,056 B、data 128 B、bss 4,768 B）。Clang で WebAssembly に変換し、Node.js で ACK 解析 8 件とイベント・削除処理 10 件のテストに合格しました。K210 スクリプトは構文を確認しました。 [access_events_test.c](../tests/access_events_test.c)
 
 `.ioc` は基本RCC/NVICのみで、手書き72 MHz・周辺設定と一致しません。再生成は検証済みの復元手順ではなく、ビルド成功だけで実機UARTタイミングは確認できません。
 

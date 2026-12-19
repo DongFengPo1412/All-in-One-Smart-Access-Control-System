@@ -64,13 +64,13 @@ These record the course prototype, not this audit's testing or security approval
 
 ## Checks and troubleshooting
 
-The STM32 firmware compiled and linked with ARM GCC 13.3. All eight ACK parser tests passed. K210 checks covered syntax only. No firmware was flashed, and the serial links and servo were not tested on hardware.
+ARM GCC 13.3 compiled and linked the STM32 firmware (text 20,056 B, data 128 B, bss 4,768 B). Clang/WebAssembly and Node.js passed 8 ACK parser cases and 10 access event and deletion checks. The K210 script passed a syntax check.
 
 | Problem | Inspect |
 | :--- | :--- |
 | Stuck loading | Check AS608 power, USART1 and handshake; after at most five attempts, fingerprint menus report offline while card/face remain available. |
 | K210 boot failure | Machine code/models, Maix version, SD/data.txt, camera/LCD. |
-| Face accepted but no motion | ASCII 1,115200,crossed TX/RX,face_flag,blocking host page. |
+| Face accepted but no motion | Check ASCII `1`, 115200 baud, crossed TX/RX, the unlock screen and the 1 s event lifetime. |
 | Lost/invalid enrollment | Three storage locations; Flash map, SD write, module response. |
 | Different servo angle | CCR 50/175, actual clock, mechanism/power; not assumed 0°/90°. |
 | Peripherals disappear after generation | The ioc does not describe handwritten code; restore and reconcile configuration. |

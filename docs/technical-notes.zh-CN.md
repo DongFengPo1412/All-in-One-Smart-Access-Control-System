@@ -9,7 +9,7 @@
 | 入口／模块 | 源码与责任 |
 | :--- | :--- |
 | 主流程 | [main.c](../STM32_Project/Core/Src/main.c)：初始化、六页菜单、三路判定、登记与删除。 |
-| 串口 | [usart.c](../STM32_Project/Core/Src/usart.c)、[中断](../STM32_Project/Core/Src/stm32f1xx_it.c)：指纹接收和人脸标志。 |
+| 串口 | [usart.c](../STM32_Project/Core/Src/usart.c)、[中断](../STM32_Project/Core/Src/stm32f1xx_it.c)：指纹接收和人脸事件。 |
 | 设备 | [AS608.c](../STM32_Project/Core/Src/AS608.c)、[RC522.c](../STM32_Project/Core/Src/RC522.c)：命令封包及寄存器读写。 |
 | UI／执行 | [OLED.c](../STM32_Project/Core/Src/OLED.c)、[key.c](../STM32_Project/Core/Src/key.c)、[Servo.c](../STM32_Project/Core/Src/Servo.c)、[tim.c](../STM32_Project/Core/Src/tim.c)。 |
 | 持久化 | [myflash.c](../STM32_Project/Core/Src/myflash.c)、[常量](../STM32_Project/Core/Inc/myflash.h)。 |
@@ -50,7 +50,9 @@ T=\frac{(719+1)(1999+1)}{72\times10^6}=0.020\,s,\qquad t_{high}=CCR\times10\,\mu
 
 ## 主循环与工程取舍
 
-page0依次检查face_flag、按键、卡片，未发现卡才调用指纹路径；page1为四项管理菜单，page2–5对应卡片／指纹添加删除。20 ms按键去抖后等待松开；应答和失败提示也含阻塞延时。
+page0依次检查最新人脸事件、按键、卡片，未发现卡才调用指纹路径；page1为四项管理菜单，page2–5对应卡片／指纹添加删除。20 ms按键去抖后等待松开；应答和失败提示也含阻塞延时。
+
+开锁页只处理收到不足 1 秒的人脸事件，每条仅生效一次，离开该页即清除待处理事件。删除指纹仅在 AS608 返回 `0x00` 时显示成功，模块拒绝和未收到有效应答分别提示。
 
 修复指纹二进制应答的有界长度、地址和累加校验检查；接收长度改为16位，ISR发布独立快照并显式启用IDLE，USART2改用非阻塞确认发送及单次重装。AS608启动最多尝试5次，缺席时保留人脸/卡片路径并禁用指纹操作。
 
@@ -60,7 +62,7 @@ OLED是PB6/7软件时序，发送0x78写地址且不检查ACK；不是已配置�
 
 ## 验证与未完成内容
 
-ARM GCC 13.3编译并链接通过：text 19,952 B、data 128 B、bss 4,760 B；8项独立应答解析用例经Clang编译为WebAssembly并在Node执行通过。K210仅做语法检查。没有烧录、外设测试或新增识别/性能结论。
+STM32 固件通过 ARM GCC 13.3 编译和链接（text 20,056 B，data 128 B，bss 4,768 B）。用 Clang 编译为 WebAssembly 后在 Node.js 中通过 8 项 ACK 解析和 10 项事件与删除状态测试。K210 脚本通过语法检查。 [access_events_test.c](../tests/access_events_test.c)
 
 `.ioc` 仅含基础RCC/NVIC，与手写72 MHz和外设配置不一致；重新生成仍不是已验证的恢复方式。构建通过不代表设备端串口时序已验证。
 

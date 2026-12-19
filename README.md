@@ -43,7 +43,7 @@ Branches are polled rather than all authentication running concurrently. Any acc
 
 [Historical demonstration](https://www.bilibili.com/video/BV1qi3UzGEwH) and photos show the prototype, not measured sub-100 ms latency, FAR/FRR, or long-term reliability.
 
-ARM GCC 13.3 compilation and linking passed: text 19,952 B, data 128 B, bss 4,760 B; eight binary-response parser cases passed, while K210 received syntax checks only. No flashing, Maix model loading or fresh hardware test occurred. Maintenance builds on course `7Project` and is no longer byte-identical; differing `6SmartGate` features were not merged.
+ARM GCC 13.3 compiled and linked the STM32 firmware (text 20,056 B, data 128 B, bss 4,768 B). Clang/WebAssembly and Node.js passed 8 ACK parser cases and 10 access event and deletion checks. The K210 script passed a syntax check.
 
 ## Quick start
 
@@ -56,7 +56,7 @@ The `.ioc` does not describe the current peripherals/72 MHz setup; regenerating 
 
 ## Limits and next steps
 
-Fingerprint responses, key release and servo holding still include blocking waits; hard-real-time behavior or prompt face events in every page is unverified. AS608 now validates binary-frame bounds, address, length and additive checksum; UART interrupts and peripheral timing still need hardware checks.
+The unlock screen accepts each face event once, within 1 s of receipt. Leaving the screen clears pending events. Fingerprint deletion reports success only for an AS608 confirmation code of `0x00`. A rejected request and a missing reply produce distinct messages.
 
 The linker now limits program Flash to 36 KiB to preserve the existing RFID UID page. Atomic updates, power-loss recovery and wear leveling remain absent. K210 remote enrollment/clearing is still disconnected. Next verify UART timing, power-loss behavior, administrator authorization and model setup before quantitative recognition/security tests. [Detailed limits](docs/technical-notes.en.md#implementation-status)
 

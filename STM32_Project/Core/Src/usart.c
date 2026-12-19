@@ -19,6 +19,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "usart.h"
+#include "access_events.h"
 
 /* USER CODE BEGIN 0 */
 #include <stdio.h>
@@ -66,8 +67,6 @@ int fgetc(FILE *f)
 }
 /* USER CODE END 0 */
 void UsartReceive_IDLE(UART_HandleTypeDef *huart); // 空闲中断回调函数
-
-extern volatile uint8_t face_flag; // 人脸识别标志位
 
 // 接受缓冲区
 uint8_t g_usart_rx2_buf[USART_REC_LEN];
@@ -341,7 +340,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
     // 打印接收到的数据是否为'1'，若是则解锁成功
     if (g_rx2_buffer[0] == 0x31)
     {
-      face_flag = 1;
+      face_notify(&face_event, HAL_GetTick());
       // HAL_UART_Transmit(&huart2, (uint8_t *)"unlock success!\r\n", 17, 0xffff);
     }
     HAL_UART_Receive_IT(&huart2, g_rx2_buffer, RXBUFFERSIZE_UART2);

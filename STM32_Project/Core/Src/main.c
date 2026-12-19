@@ -19,6 +19,7 @@
 #include "key.h"
 #include "myflash.h"
 #include "Servo.h"
+#include "access_events.h"
 #include <stdio.h>
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -53,7 +54,7 @@ extern uint8_t UI3[4]; // 卡片3ID数组
 
 static uint8_t fingerprint_ready = 0;
 static HAL_StatusTypeDef card_store_status = HAL_ERROR;
-volatile uint8_t face_flag = 0; // 人脸识别标志位
+volatile FaceEvent face_event = {0};
 
 static uint8_t menu_page = 0;	// 页面选择
 static uint8_t keynum = 0;		// 按键值
@@ -68,7 +69,7 @@ void SystemClock_Config(void);
 void Read_Card_Flash(void); // 上电从flash中读取卡片ID
 int press_FR(void);			// 刷指纹
 void Add_Card_Flash(void);	// 将cardID 4字节 存入flash,判断ID 0-3
-void Del_FR(void);			// 删除指纹
+uint8_t Del_FR(void);			// 删除指纹
 
 /* USER CODE END PFP */
 
@@ -113,18 +114,20 @@ int main(void)
 		{
 		case 0:
 			OLED_ShowString(1, 1, "  Please unlock");
+			face_listen(&face_event, 1);
 			while (1)
 			{
-				printf("face_flag = %d\r\n", face_flag);
-				// 检测face_flag是否为1，为1则解锁成功
-				if (face_flag == 1)
+				uint32_t primask = __get_PRIMASK();
+				__disable_irq();
+				uint8_t accepted = face_take(&face_event, HAL_GetTick());
+				__set_PRIMASK(primask);
+				if (accepted)
 				{
 					OLED_Clear();
 					OLED_ShowString(1, 1, "Unlock success");
 					OLED_ShowString(2, 1, "Face unlock");
 					OLED_ShowString(3, 1, "success");
 					ControlServo();
-					face_flag = 0;
 					break;
 				}
 				// 检测按键是否按下
@@ -197,6 +200,7 @@ int main(void)
 					}
 				}
 			}
+			face_listen(&face_event, 0);
 			break;
 		case 1:
 			OLED_Clear(); // 清屏
@@ -556,11 +560,11 @@ int main(void)
 				else if (keynum == 2)
 				{
 					// 删除指纹
-					Del_FR();
-					printf("删除指纹成功\r\n");
+					uint8_t ack = Del_FR();
+					printf("Delete finger %u: 0x%02X\r\n", (unsigned)ID_select, (unsigned)ack);
 					OLED_Clear();
 					OLED_ShowString(2, 1, "  Delete Finger");
-					OLED_ShowString(3, 1, "   success");
+					OLED_ShowString(3, 1, delete_status(ack));
 					HAL_Delay(3000);
 					menu_page = 1;
 					ID_select = 0;
@@ -751,11 +755,10 @@ int press_FR(void)
 }
 
 // 删除指纹
-void Del_FR(void)
+uint8_t Del_FR(void)
 {
-    if (!fingerprint_ready) return;
-	// GZ_Empty();//清空指纹库
-	GZ_DeletChar(ID_select, 1); // 删除单个指纹
+	if (!fingerprint_ready) return 0xff;
+	return GZ_DeletChar(ID_select, 1); // 删除单个指纹
 }
 
 // 将cardID 4字节 存入flash,判断ID 0-3

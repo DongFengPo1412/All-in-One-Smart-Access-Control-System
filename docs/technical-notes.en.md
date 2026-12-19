@@ -9,7 +9,7 @@
 | Module | Source/responsibility |
 | :--- | :--- |
 | Main flow | [main.c](../STM32_Project/Core/Src/main.c): startup, six pages, three checks, enrollment/deletion. |
-| UART | [usart.c](../STM32_Project/Core/Src/usart.c), [interrupts](../STM32_Project/Core/Src/stm32f1xx_it.c): fingerprint reception/face flag. |
+| UART | [usart.c](../STM32_Project/Core/Src/usart.c), [interrupts](../STM32_Project/Core/Src/stm32f1xx_it.c): fingerprint reception/face events. |
 | Devices | [AS608.c](../STM32_Project/Core/Src/AS608.c), [RC522.c](../STM32_Project/Core/Src/RC522.c): packets/register access. |
 | UI/actuation | [OLED.c](../STM32_Project/Core/Src/OLED.c), [key.c](../STM32_Project/Core/Src/key.c), [Servo.c](../STM32_Project/Core/Src/Servo.c), [tim.c](../STM32_Project/Core/Src/tim.c). |
 | Storage | [myflash.c](../STM32_Project/Core/Src/myflash.c), [constants](../STM32_Project/Core/Inc/myflash.h). |
@@ -50,7 +50,9 @@ CCR 50/175 therefore produce 0.5/1.75 ms, not the old CCR 500/1500 values or cal
 
 ## Main-loop behavior and tradeoffs
 
-Page 0 checks face_flag, key, card, then fingerprints when no card is detected. Page 1 selects four management items; pages 2–5 add/delete cards/fingerprints. Keys wait 20 ms and block until release; response/failure screens also delay.
+Page 0 checks the latest face event, key, card, then fingerprints when no card is detected. Page 1 selects four management items; pages 2–5 add/delete cards/fingerprints. Keys wait 20 ms and block until release; response/failure screens also delay.
+
+The unlock screen accepts each face event once, within 1 s of receipt. Leaving the screen clears pending events. Fingerprint deletion reports success only for an AS608 confirmation code of `0x00`. A rejected request and a missing reply produce distinct messages.
 
 Fingerprint ACKs now have bounded length, address and additive-checksum validation. Receive length is 16-bit; the ISR publishes a separate snapshot and IDLE is enabled explicitly. USART2 uses nonblocking best-effort acknowledgement and a single receive rearm. Startup attempts AS608 at most five times; absence disables fingerprint operations while preserving card/face paths.
 
@@ -60,7 +62,7 @@ OLED bit-bangs PB6/7, sends write address 0x78, and ignores ACK; this is not con
 
 ## Verification and incomplete work
 
-ARM GCC 13.3 compilation and linking pass: text 19,952 B, data 128 B, bss 4,760 B. Eight independent ACK parser cases compiled with Clang to WebAssembly pass in Node. K210 receives syntax checking only. No flashing, peripheral tests or new recognition/performance results.
+ARM GCC 13.3 compiled and linked the STM32 firmware (text 20,056 B, data 128 B, bss 4,768 B). Clang/WebAssembly and Node.js passed 8 ACK parser cases and 10 access event and deletion checks. The K210 script passed a syntax check. [access_events_test.c](../tests/access_events_test.c)
 
 The `.ioc` contains basic RCC/NVIC only, zero peripherals, and 8 MHz clocks, unlike handwritten 72 MHz/peripheral source. Regeneration is not a verified recovery method. The ARM GCC link is verified; CubeIDE regeneration and physical UART timing are not.
 
