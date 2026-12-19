@@ -70,4 +70,4 @@ Application license: [MIT](LICENSE). ST HAL/CMSIS, attributed peripheral/Flash c
 
 Fingerprint ACKs now have bounded length, address and additive-checksum validation. Receive length is 16-bit; the ISR publishes a separate snapshot and IDLE is enabled explicitly. USART2 uses nonblocking best-effort acknowledgement and a single receive rearm. Startup attempts AS608 at most five times; absence disables fingerprint operations while preserving card/face paths.
 
-ARM GCC 13.3 compilation and linking pass: text 19,952 B, data 128 B, bss 4,760 B. Eight independent ACK parser cases compiled with Clang to WebAssembly pass in Node. K210 receives syntax checking only. No flashing, peripheral tests or new recognition/performance results.
+The [eight ACK parser cases](tests/as608_packet_test.c) ran in Node.js after compilation to WebAssembly with Clang. They cover valid frames, truncation, address and checksum errors, and payload length checks.

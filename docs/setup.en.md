@@ -64,7 +64,7 @@ These record the course prototype, not this audit's testing or security approval
 
 ## Checks and troubleshooting
 
-Only parsing/ARM syntax checks ran, without serial access or servo motion.
+The STM32 firmware compiled and linked with ARM GCC 13.3. All eight ACK parser tests passed. K210 checks covered syntax only. No firmware was flashed, and the serial links and servo were not tested on hardware.
 
 | Problem | Inspect |
 | :--- | :--- |
