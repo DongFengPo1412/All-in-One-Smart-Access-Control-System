@@ -24,11 +24,11 @@
 
 **刷卡：** 主循环只调用`PcdRequest`、`PcdAnticoll`并比较UID。防冲突读取四字节及BCC异或校验；驱动另有选卡、CRC计算、扇区认证／读写函数，但当前开锁不调用这些来证明加密认证，也未实现完整多卡二叉树遍历。
 
-**指纹：** MCU封装EF01头、地址、包标识、长度、命令和加法校验和。特征和搜索在模块内部，不能把虚构的细节点图匹配公式写成MCU自研算法。录入两次生成缓冲1/2、Match、RegModel、StoreChar；UI使用0–3槽。搜索区间0起300项，成功且`mathscore>100`开锁，这不是百分比。
+**指纹：** MCU封装EF01头、地址、包标识、长度、命令和加法校验和。特征和搜索在模块内部，不能把虚构的细节点图匹配公式写成MCU自研算法。录入两次生成缓冲1/2、Match、RegModel、StoreChar；UI 使用 0–3 槽。一次确认只发一次存储请求，缺少有效 ACK 时结果待核对。菜单显示结果，只有查询成功时串口才打印模板数。搜索区间0起300项，成功且`mathscore>100`开锁，这不是百分比。
 
 **人脸：** 调用KPU YOLO2检测、关键点网络、五点仿射对齐、特征网络、`face_encode/face_compare`。代码注释称196维，但缺少网络结构／训练和输出维度核验，不扩写成自主训练或确定的余弦归一化公式。阈值是SDK得分`>80`，不是余弦0.72，也不是80%准确率。无活体、防照片和FAR／FRR实验。
 
-K210的本地登记和加载最多使用10个命名槽，修复清除函数的全局作用域；远程A/B/C输入仍未启用。人脸事件仍为ASCII `1`，确认是尽力发送；没有身份、序号、重放防护或安全认证，不能作为实际门锁产品。
+K210的本地登记和加载最多使用10个命名槽。按键时须仅检测到一张人脸。完整写入并关闭文件后再更新内存列表，SD 异常或记录不完整时暂停追加，须检查后重启。参见[主机测试](../tests/test_enrollment.py)。远程A/B/C输入仍未启用。人脸事件仍为ASCII `1`，确认是尽力发送；没有身份、序号、重放防护或安全认证，不能作为实际门锁产品。
 
 <a id="storage-actuation"></a>
 
@@ -62,7 +62,7 @@ OLED是PB6/7软件时序，发送0x78写地址且不检查ACK；不是已配置�
 
 ## 验证与未完成内容
 
-STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,344 B，data 128 B，bss 4,776 B）。WebAssembly 测试覆盖 8 项 ACK 解析、15 项事件、登记与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,432 B，data 128 B，bss 4,776 B）。WebAssembly 测试覆盖 8 项 ACK 解析、18 项事件、登记与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查及 5 项登记和 SD 读写的主机测试。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
 
 开锁页长按按键时，主循环仍检查卡片、人脸事件和 AS608 应答。若轮询时已到 2 秒期限且缓冲区有有效应答，系统丢弃该应答，从采图开始重试一次。无有效应答或重试仍超时，指纹通道停用至下次启动。GCC 构建通过 `__io_putchar` 将 `printf` 输出到 USART3。
 

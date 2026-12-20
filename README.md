@@ -31,8 +31,8 @@ Branches are polled rather than all authentication running concurrently. Any acc
 | :--- | :--- |
 | Card access | Request/level-one anticollision, four-byte UID comparison against four registered slots. |
 | Fingerprint access/management | USART1 at 57600; module capture, features, two captures/matching, template storage/search; unlock score strictly above 100. |
-| Face access/enrollment | K210 YOLO2 API, five-point affine alignment, encoded features/library comparison; score strictly above 80 sends `1`; local button saves to SD. |
-| Interaction/storage | The four-key OLED menu requires confirmation before enrolling a card or fingerprint in slots 0–3. UIDs reside in STM32 Flash, face features on SD, and templates in the fingerprint module. |
+| Face access/enrollment | K210 YOLO2 API, five-point affine alignment, encoded features/library comparison; score strictly above 80 sends `1`; the local button enrolls a single detected face after a complete SD write. |
+| Interaction/storage | The four-key OLED menu requires confirmation before enrolling a card or fingerprint in slots 0–3. Each fingerprint confirmation permits one store request. UIDs reside in STM32 Flash, face features on SD, and templates in the fingerprint module. |
 | Lock demonstration | Two TIM4_CH4 PWM settings, blocking 3000 ms hold, then reset; servo mock mechanism. |
 
 [Protocols, timing, and source](docs/technical-notes.en.md). No completed liveness detection, encrypted credential storage, two-factor policy, tamper alarm, or security certification is established.
@@ -43,7 +43,7 @@ Branches are polled rather than all authentication running concurrently. Any acc
 
 [Historical demonstration](https://www.bilibili.com/video/BV1qi3UzGEwH) and photos show the prototype, not measured sub-100 ms latency, FAR/FRR, or long-term reliability.
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,344 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 15 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check.
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,432 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling.
 
 The unlock screen keeps polling cards, face events and AS608 replies while a key is held. If a valid reply is pending when the 2 s deadline has elapsed, the controller discards it and retries once from image capture. A missing reply or a second timeout disables fingerprint operations until restart. The GCC build routes `printf` through `__io_putchar` to USART3.
 

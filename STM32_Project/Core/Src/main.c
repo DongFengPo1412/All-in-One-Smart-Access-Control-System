@@ -367,19 +367,18 @@ int main(void)
 									if (ensure == 0x00)
 									{
 										ensure = GZ_StoreChar(CharBuffer2, ID_select); // 储存模板
-										if (ensure == 0x00)
-										{
-											printf("录入成功");
-											GZ_ValidTempleteNum(&ValidN); // 读库指纹个数
+										// One confirmed slot permits one store attempt. An absent ACK is ambiguous.
+										char *status = store_status(ensure);
+										printf("Store finger %u: %s\r\n", (unsigned)ID_select, status);
+										OLED_Clear();
+										OLED_ShowString(2, 1, "  Add finger");
+										OLED_ShowString(3, 1, status);
+										if (ensure == 0 && GZ_ValidTempleteNum(&ValidN) == 0)
 											printf("指纹库中有%d个指纹", ValidN);
-											OLED_Clear();
-											OLED_ShowString(2, 1, "  Add finger");
-											OLED_ShowString(3, 1, "   success");
-											HAL_Delay(3000); //
-											menu_page = 1;
-											ID_select = 0;
-											break;
-										}
+										HAL_Delay(3000);
+										menu_page = 1;
+										ID_select = 0;
+										break;
 									}
 								}
 							}

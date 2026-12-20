@@ -556,7 +556,7 @@ uint8_t GZ_ValidTempleteNum(uint16_t *ValidN)
 	if (data)
 	{
 		ensure = data[9];
-		*ValidN = (data[10] << 8) + data[11];
+		if (ensure == 0) *ValidN = (data[10] << 8) + data[11];
 	}
 	else
 		ensure = 0xff;

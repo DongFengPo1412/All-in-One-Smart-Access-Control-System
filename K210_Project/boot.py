@@ -91,11 +91,38 @@ record_ftr=[] #空列表 用于存储当前196维特征
 record_ftrs=[] #空列表 用于存储按键记录下人脸特征， 可以将特征以txt等文件形式保存到sd卡后，读取到此列表，即可实现人脸断电存储。
 names = ['Mr.1', 'Mr.2', 'Mr.3', 'Mr.4', 'Mr.5', 'Mr.6', 'Mr.7', 'Mr.8', 'Mr.9' , 'Mr.10'] # 人名标签，与上面列表特征值一一对应。
 
-#写入特征点到SD卡（转换为二进制）
+# Only one detection can be associated with an enrollment button press.
+def enrollment_requested(pressed, detections):
+    if not pressed:
+        return False
+    if not detections or len(detections) != 1:
+        print("Enrollment: show one face and press again")
+        return False
+    return True
+
+
 def save_feature(feat):
-    with open('/sd/data.txt','a') as f:
-        record =ubinascii.b2a_base64(feat)
-        f.write(record)
+    global storage_ready
+    if not feat or len(record_ftrs) >= len(names):
+        print("Enrollment: no feature or no free slot")
+        return False
+    if not storage_ready:
+        print("Enrollment: check SD data and restart")
+        return False
+    try:
+        record = ubinascii.b2a_base64(feat).rstrip() + b'\n'
+        with open('/sd/data.txt', 'ab') as f:
+            if f.write(record) != len(record):
+                raise OSError("short SD write")
+    except OSError as err:
+        # The file may already contain part or all of the new record.
+        storage_ready = False
+        print("Enrollment: check SD data and restart", err)
+        return False
+    record_ftrs.append(feat)
+    print("Enrolled", names[len(record_ftrs) - 1])
+    return True
+
 
 #清除人脸
 def save_clear():
@@ -106,13 +133,22 @@ def save_clear():
         f.write("")
         f.close()
 
-#打开文件进行读取，如果有特征点信息，将其导入存储数组中
-with open('/sd/data.txt','rb') as f:
-    s = f.readlines()
-
-    for line in s[:len(names)]:
-            #print(ubinascii.a2b_base64(line))
-        record_ftrs.append(bytearray(ubinascii.a2b_base64(line)))
+# Keep the slot order. A partial tail must not be merged with another record.
+storage_ready = True
+try:
+    with open('/sd/data.txt', 'rb') as f:
+        for line in f:
+            if len(record_ftrs) >= len(names):
+                break
+            if not line.endswith(b'\n') or not line.strip():
+                raise ValueError("incomplete record")
+            item = bytearray(ubinascii.a2b_base64(line))
+            if not item or ubinascii.b2a_base64(item).strip() != line.strip():
+                raise ValueError("invalid record")
+            record_ftrs.append(item)
+except (OSError, ValueError) as err:
+    storage_ready = False
+    print("Enrollment: check SD data and restart", err)
 # check = 0
 # save = 0
 while(1): # 主循环
@@ -128,6 +164,7 @@ while(1): # 主循环
     #     save_clear()
     #     #使用看门狗进行软件复位
     #     wdt0 = WDT(id=1, timeout=1000, callback=on_wdt, context={})
+    enroll = enrollment_requested(key_pressed, code)
     if code: # 如果检测到人脸
         for i in code: # 迭代坐标框
             # Cut face and resize to 128x128
@@ -159,9 +196,15 @@ while(1): # 主循环
             # calculate face feature vector
             fmap = kpu.forward(task_fe, img_face) # 计算正脸图片的196维特征值
             feature=kpu.face_encode(fmap[:]) #获取计算结果
-            reg_flag = False
+            if not feature:
+                if enroll:
+                    print("Enrollment: no feature, press again")
+                break
             scores = [] # 存储特征比对分数
             for j in range(len(record_ftrs)): #迭代已存特征值
+                if len(record_ftrs[j]) != len(feature):
+                    scores.append(0)
+                    continue
                 score = kpu.face_compare(record_ftrs[j], feature) #计算当前人脸特征值与已存特征值的分数
                 scores.append(score) #添加分数总表
             max_score = 0
@@ -186,14 +229,8 @@ while(1): # 主循环
                 #GPIO9.value(1)
             else:
                 a = img.draw_string(i.x(),i.y(), ("X :%2.1f" % (max_score)), color=(255,0,0),scale=2) #显示未知 与 分数
-            if key_pressed == 1:
-                key_pressed = 0
-                if len(record_ftrs) >= len(names):
-                    print("Enrollment full: 10 named slots")
-                    break
-                record_ftr = feature
-                record_ftrs.append(record_ftr)  #将特征点添加到比较数组中
-                save_feature(record_ftr)        #存到SD卡
+            if enroll:
+                save_feature(feature)
             break
     a = lcd.display(img)    #刷屏显示
     #kpu.memtest()

@@ -24,11 +24,11 @@ This maintenance revision fixes the course `7Project` baseline and is no longer 
 
 **Card:** main calls `PcdRequest/PcdAnticoll` and compares UIDs. Level-one anticollision retrieves four bytes with XOR BCC. Selection/CRC/sector authentication/read-write routines exist in the driver, but the unlock path does not use them to establish cryptographic authentication or a complete multi-card binary-tree traversal.
 
-**Fingerprint:** MCU forms EF01/address/type/length/command/additive-checksum packets. Features/search run inside AS608; imagined minutiae graph equations are not MCU algorithms. Enrollment captures buffers 1/2, Match, RegModel, StoreChar; UI slots are 0–3. Search starts at 0 over 300 entries; successful response and `mathscore>100` unlock. This is not a percentage.
+**Fingerprint:** MCU forms EF01/address/type/length/command/additive-checksum packets. Features/search run inside AS608; imagined minutiae graph equations are not MCU algorithms. Enrollment captures buffers 1/2, Match, RegModel, StoreChar; UI slots are 0–3. Each confirmation permits one store attempt. A missing or invalid ACK leaves the outcome unknown. The menu shows the result, and the serial log includes a template count only if the count query succeeds. Search starts at 0 over 300 entries; successful response and `mathscore>100` unlock. This is not a percentage.
 
 **Face:** KPU YOLO2 detection, landmark network, five-point affine alignment, feature network,`face_encode/face_compare`. Comments say 196 dimensions, but architecture/training/output-shape evidence is absent; no original training or specific normalized cosine equation is claimed. SDK score `>80` is neither cosine 0.72 nor 80% accuracy. Liveness/photo resistance/FAR/FRR are not evaluated.
 
-K210 local enrollment/loading is capped at ten named slots and clear now updates global lists. Remote A/B/C input remains disabled. Face events remain ASCII `1` with best-effort acknowledgement, without identity, sequence or replay protection; this is not an authenticated production lock.
+K210 local enrollment/loading is capped at ten named slots and requires one detection at the button edge for enrollment. The in-memory list changes only after a complete write and close. An SD error or incomplete record blocks further appends until inspection and restart. See [host tests](../tests/test_enrollment.py). Remote A/B/C input remains disabled. Face events remain ASCII `1` with best-effort acknowledgement, without identity, sequence or replay protection; this is not an authenticated production lock.
 
 <a id="storage-actuation"></a>
 
@@ -62,7 +62,7 @@ OLED bit-bangs PB6/7, sends write address 0x78, and ignores ACK; this is not con
 
 ## Verification and incomplete work
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,344 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 15 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,432 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
 
 The unlock screen keeps polling cards, face events and AS608 replies while a key is held. If a valid reply is pending when the 2 s deadline has elapsed, the controller discards it and retries once from image capture. A missing reply or a second timeout disables fingerprint operations until restart. The GCC build routes `printf` through `__io_putchar` to USART3.
 

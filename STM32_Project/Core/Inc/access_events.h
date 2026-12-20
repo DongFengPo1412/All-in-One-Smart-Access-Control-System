@@ -57,6 +57,12 @@ static inline void enrollment_key(Enrollment *entry, uint8_t key)
     }
 }
 
+static inline char *store_status(uint8_t ack)
+{
+    if (ack == 0) return "   success";
+    return ack == 0xff ? "Check slot: ACK?" : "  Store failed";
+}
+
 static inline char *delete_status(uint8_t ack)
 {
     if (ack == 0) return "   success";

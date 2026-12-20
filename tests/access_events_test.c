@@ -39,5 +39,8 @@ int run_tests(void)
         enrollment_key(&e1, key);
         if (e1.confirmed || e1.slot != 0) return 15;
     }
+    if (__builtin_strcmp(store_status(0), "   success")) return 16;
+    if (__builtin_strcmp(store_status(0xff), "Check slot: ACK?")) return 17;
+    if (__builtin_strcmp(store_status(0x18), "  Store failed")) return 18;
     return 0;
 }
