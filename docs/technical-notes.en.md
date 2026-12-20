@@ -62,7 +62,9 @@ OLED bit-bangs PB6/7, sends write address 0x78, and ignores ACK; this is not con
 
 ## Verification and incomplete work
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,016 B, data 128 B, bss 4,768 B). WebAssembly tests covered 8 ACK parser cases, 10 access and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c)
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,152 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 10 access and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+
+The unlock screen polls AS608 capture, feature extraction and search while continuing to check cards and face events. A 2 s reply timeout disables fingerprint operations until restart. The GCC build routes `printf` through `__io_putchar` to USART3.
 
 The `.ioc` contains basic RCC/NVIC only, zero peripherals, and 8 MHz clocks, unlike handwritten 72 MHz/peripheral source. Regeneration is not a verified recovery method. The ARM GCC link is verified; CubeIDE regeneration and physical UART timing are not.
 

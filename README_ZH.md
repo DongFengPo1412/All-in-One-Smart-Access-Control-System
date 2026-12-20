@@ -43,7 +43,9 @@ flowchart LR
 
 [历史课程演示](https://www.bilibili.com/video/BV1qi3UzGEwH)与仓库照片展示样机；不据此声称小于100 ms、FAR／FRR或长期可靠性。
 
-STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,016 B，data 128 B，bss 4,768 B）。WebAssembly 测试覆盖 8 项 ACK 解析、10 项事件与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查。
+STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,152 B，data 128 B，bss 4,776 B）。WebAssembly 测试覆盖 8 项 ACK 解析、10 项事件与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查。
+
+开锁页轮询 AS608 采集、特征生成和搜索的应答，等待期间继续检查卡片与人脸事件。任一步应答超时 2 秒后，指纹通道停用至下次启动。GCC 构建通过 `__io_putchar` 将 `printf` 输出到 USART3。
 
 ## 快速开始
 

@@ -10,7 +10,7 @@ extern uint8_t aRxBuffer[RXBUFFERSIZE_UART1];
 // 串口发送一个字节
 static void Com_SendData(uint8_t data)
 {
-	HAL_UART_Transmit(&huart1, &data, 1, 50);
+	HAL_UART_Transmit(&huart1, &data, 1, 5);
 }
 // 发送包头
 static void SendHead(void)
@@ -52,19 +52,24 @@ static void SendCheck(uint16_t check)
 // waittime为等待中断接收数据的时间（单位1ms）
 // 返回值：数据包首地址
 extern volatile uint16_t RX_len;
-static uint8_t *JudgeStr(uint16_t waittime, uint16_t minimum_payload)
+static uint8_t *TakeAck(uint16_t minimum_payload)
 {
     static uint8_t packet[RXBUFFERSIZE_UART1];
+    uint32_t mask = __get_PRIMASK();
+    __disable_irq();
+    uint16_t count = RX_len;
+    if (count > sizeof(packet)) count = sizeof(packet);
+    if (count) memcpy(packet, aRxBuffer, count);
+    RX_len = 0;
+    if (!mask) __enable_irq();
+    return as608_find_ack(packet, count, AS608Addr, minimum_payload);
+}
+
+static uint8_t *JudgeStr(uint16_t waittime, uint16_t minimum_payload)
+{
     while (waittime--) {
         HAL_Delay(1);
-        uint32_t mask = __get_PRIMASK();
-        __disable_irq();
-        uint16_t count = RX_len;
-        if (count > sizeof(packet)) count = sizeof(packet);
-        if (count) memcpy(packet, aRxBuffer, count);
-        RX_len = 0;
-        if (!mask) __enable_irq();
-        uint8_t *p = as608_find_ack(packet, count, AS608Addr, minimum_payload);
+        uint8_t *p = TakeAck(minimum_payload);
         if (p) return p;
     }
     return 0;
@@ -73,11 +78,9 @@ static uint8_t *JudgeStr(uint16_t waittime, uint16_t minimum_payload)
 // 录入图像 GZ_GetImage
 // 功能:探测手指，探测到后录入指纹图像存于ImageBuffer。
 // 模块返回确认字
-uint8_t GZ_GetImage(void)
+static void RequestGetImage(void)
 {
 	uint16_t temp;
-	uint8_t ensure;
-	uint8_t *data;
 	SendHead();
 	SendAddr();
 	SendFlag(0x01); // 命令包标识
@@ -85,6 +88,13 @@ uint8_t GZ_GetImage(void)
 	Sendcmd(0x01);
 	temp = 0x01 + 0x03 + 0x01;
 	SendCheck(temp);
+}
+
+uint8_t GZ_GetImage(void)
+{
+	uint8_t ensure;
+	uint8_t *data;
+	RequestGetImage();
 	data = JudgeStr(2000, 1);
 	if (data)
 		ensure = data[9];
@@ -96,11 +106,9 @@ uint8_t GZ_GetImage(void)
 // 功能:将ImageBuffer中的原始图像生成指纹特征文件存于CharBuffer1或CharBuffer2
 // 参数:BufferID --> charBuffer1:0x01	charBuffer1:0x02
 // 模块返回确认字
-uint8_t GZ_GenChar(uint8_t BufferID)
+static void RequestGenChar(uint8_t BufferID)
 {
 	uint16_t temp;
-	uint8_t ensure;
-	uint8_t *data;
 	SendHead();
 	SendAddr();
 	SendFlag(0x01); // 命令包标识
@@ -109,6 +117,13 @@ uint8_t GZ_GenChar(uint8_t BufferID)
 	Com_SendData(BufferID);
 	temp = 0x01 + 0x04 + 0x02 + BufferID;
 	SendCheck(temp);
+}
+
+uint8_t GZ_GenChar(uint8_t BufferID)
+{
+	uint8_t ensure;
+	uint8_t *data;
+	RequestGenChar(BufferID);
 	data = JudgeStr(2000, 1);
 	if (data)
 		ensure = data[9];
@@ -421,11 +436,9 @@ uint8_t GZ_ReadNotepad(uint8_t NotePageNum, uint8_t *Byte32)
 //		  很好的指纹，会很快给出搜索结果。
 // 参数:  BufferID， StartPage(起始页)，PageNum（页数）
 // 说明:  模块返回确认字+页码（相配指纹模板）
-uint8_t GZ_HighSpeedSearch(uint8_t BufferID, uint16_t StartPage, uint16_t PageNum, SearchResult *p)
+static void RequestHighSpeedSearch(uint8_t BufferID, uint16_t StartPage, uint16_t PageNum)
 {
 	uint16_t temp;
-	uint8_t ensure;
-	uint8_t *data;
 	SendHead();
 	SendAddr();
 	SendFlag(0x01); // 命令包标识
@@ -438,6 +451,13 @@ uint8_t GZ_HighSpeedSearch(uint8_t BufferID, uint16_t StartPage, uint16_t PageNu
 	Com_SendData(PageNum);
 	temp = 0x01 + 0x08 + 0x1b + BufferID + (StartPage >> 8) + (uint8_t)StartPage + (PageNum >> 8) + (uint8_t)PageNum;
 	SendCheck(temp);
+}
+
+uint8_t GZ_HighSpeedSearch(uint8_t BufferID, uint16_t StartPage, uint16_t PageNum, SearchResult *p)
+{
+	uint8_t ensure;
+	uint8_t *data;
+	RequestHighSpeedSearch(BufferID, StartPage, PageNum);
 	data = JudgeStr(2000, 5);
 	if (data)
 	{
@@ -451,6 +471,61 @@ uint8_t GZ_HighSpeedSearch(uint8_t BufferID, uint16_t StartPage, uint16_t PageNu
 		ensure = 0xff;
 	return ensure;
 }
+/* Poll only on the unlock screen. Each call sends at most one command
+ * and returns to the card / face checks without waiting for a reply. */
+enum { POLL_IDLE, POLL_IMAGE, POLL_FEATURE, POLL_SEARCH };
+static uint8_t unlock_stage;
+static uint32_t request_tick;
+#define ACK_TIMEOUT_MS 2000u
+
+FingerprintStatus GZ_PollUnlock(SearchResult *result)
+{
+    if (unlock_stage == POLL_IDLE) {
+        RX_len = 0;
+        RequestGetImage();
+        request_tick = HAL_GetTick();
+        unlock_stage = POLL_IMAGE;
+        return FP_PENDING;
+    }
+
+    uint8_t stage = unlock_stage;
+    if (HAL_GetTick() - request_tick >= ACK_TIMEOUT_MS) {
+        unlock_stage = POLL_IDLE;
+        return FP_TIMEOUT;
+    }
+    uint8_t *ack = TakeAck(stage == POLL_SEARCH ? 5 : 1);
+    if (!ack) return FP_PENDING;
+    unlock_stage = POLL_IDLE;
+    if (ack[9] != 0) return stage == POLL_SEARCH ? FP_REJECTED : FP_PENDING;
+    if (stage == POLL_SEARCH) {
+        result->pageID = ((uint16_t)ack[10] << 8) | ack[11];
+        result->mathscore = ((uint16_t)ack[12] << 8) | ack[13];
+        return FP_RESULT;
+    }
+    if (stage == POLL_IMAGE) {
+        RequestGenChar(CharBuffer1);
+        unlock_stage = POLL_FEATURE;
+    } else {
+        RequestHighSpeedSearch(CharBuffer1, 0, 300);
+        unlock_stage = POLL_SEARCH;
+    }
+    request_tick = HAL_GetTick();
+    return FP_PENDING;
+}
+
+/* AS608 acknowledgements have no command ID. Discard a pending result
+ * before allowing enrollment or deletion to issue another command. */
+uint8_t GZ_EndUnlock(void)
+{
+    if (unlock_stage == POLL_IDLE) return 1;
+    unlock_stage = POLL_IDLE;
+    for (;;) {
+        if (TakeAck(1)) return 1;
+        if (HAL_GetTick() - request_tick >= ACK_TIMEOUT_MS) return 0;
+        HAL_Delay(1);
+    }
+}
+
 // 读有效模板个数 GZ_ValidTempleteNum
 // 功能：读有效模板个数
 // 参数: 无

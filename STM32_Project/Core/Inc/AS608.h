@@ -15,6 +15,10 @@ typedef struct
 	uint16_t mathscore;//匹配得分
 }SearchResult;
 
+typedef enum { FP_PENDING, FP_RESULT, FP_REJECTED, FP_TIMEOUT } FingerprintStatus;
+FingerprintStatus GZ_PollUnlock(SearchResult *result);
+uint8_t GZ_EndUnlock(void);
+
 typedef struct
 {
 	uint16_t GZ_max;//指纹最大容量

@@ -62,7 +62,9 @@ OLEDはPB6/7ソフト時序、書込0x78、ACK無検査で、ハードI2Cでは�
 
 ## 検証と未完成部分
 
-STM32 ファームウェアを ARM GCC 13.3（`-Os`）でコンパイルし、リンクしました（text 20,016 B、data 128 B、bss 4,768 B）。WebAssembly で ACK 解析 8 件、イベント・削除処理 10 件、UART のアイドル期間を挟む再受信、AS608 メモ帳の全 16 ページの書き込みチェックサムを確認しました。K210 スクリプトは構文を確認しました。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c)
+STM32 ファームウェアを ARM GCC 13.3（`-Os`）でコンパイルし、リンクしました（text 20,152 B、data 128 B、bss 4,776 B）。WebAssembly で ACK 解析 8 件、イベント・削除処理 10 件、UART のアイドル期間を挟む再受信、AS608 メモ帳の全 16 ページの書き込みチェックサムを確認しました。K210 スクリプトは構文を確認しました。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+
+解錠画面では AS608 の撮像・特徴抽出・検索の応答をポーリングしながら、カードと顔認証の通知を確認します。いずれかの応答が 2 秒以内に得られなければ、再起動まで指紋機能を停止します。GCC ビルドでは `printf` の出力を `__io_putchar` 経由で USART3 に送ります。
 
 `.ioc` は基本RCC/NVICのみで、手書き72 MHz・周辺設定と一致しません。再生成は検証済みの復元手順ではなく、ビルド成功だけで実機UARTタイミングは確認できません。
 

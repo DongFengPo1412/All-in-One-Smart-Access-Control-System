@@ -62,7 +62,9 @@ OLED是PB6/7软件时序，发送0x78写地址且不检查ACK；不是已配置�
 
 ## 验证与未完成内容
 
-STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,016 B，data 128 B，bss 4,768 B）。WebAssembly 测试覆盖 8 项 ACK 解析、10 项事件与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c)
+STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,152 B，data 128 B，bss 4,776 B）。WebAssembly 测试覆盖 8 项 ACK 解析、10 项事件与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+
+开锁页轮询 AS608 采集、特征生成和搜索的应答，等待期间继续检查卡片与人脸事件。任一步应答超时 2 秒后，指纹通道停用至下次启动。GCC 构建通过 `__io_putchar` 将 `printf` 输出到 USART3。
 
 `.ioc` 仅含基础RCC/NVIC，与手写72 MHz和外设配置不一致；重新生成仍不是已验证的恢复方式。构建通过不代表设备端串口时序已验证。
 

@@ -100,7 +100,7 @@ int main(void)
     if (!fingerprint_ready) printf("Fingerprint unavailable; card/face remain enabled\r\n");
 	Read_Card_Flash(); // 读取flash中的卡片ID
 	HAL_Delay(1000);
-	printf("所有模块已初始化成功\r\n");
+	printf("Startup complete\r\n");
 	OLED_ShowString(2, 1, fingerprint_ready ? "  INIT SUCCESS! " : "AS608 OFFLINE");
 	HAL_Delay(1000);
 
@@ -201,6 +201,7 @@ int main(void)
 				}
 			}
 			face_listen(&face_event, 0);
+			if (!GZ_EndUnlock()) fingerprint_ready = 0;
 			break;
 		case 1:
 			OLED_Clear(); // 清屏
@@ -706,52 +707,25 @@ void Read_Card_Flash()
 int press_FR(void)
 {
     if (!fingerprint_ready) return -1;
-	SearchResult seach;
-	uint8_t ensure;
-	char *str;
-
-	ensure = GZ_GetImage();
-	if (ensure == 0x00) // 获取图像成功
-	{
-		ensure = GZ_GenChar(CharBuffer1);
-		if (ensure == 0x00) // 生成特征成功
-		{
-			ensure = GZ_HighSpeedSearch(CharBuffer1, 0, 300, &seach);
-			if (ensure == 0x00) // 搜索成功
-			{
-				if (seach.mathscore > 100)
-				{
-					// 拼接Finger ID: 与 seach.pageID，并显示在OLED上
-					// 拼接字符串存储与str中， 在oled上显示
-					str = "Finger ID:";
-					printf("匹配");
-					OLED_Clear();
-					OLED_ShowString(1, 1, "Unlock success");
-					OLED_ShowString(2, 1, str);
-					OLED_ShowNum(2, 12, seach.pageID, 1);
-					ControlServo();
-					return 0;
-				}
-				else
-				{
-					printf("错误1");
-					OLED_Clear();
-					OLED_ShowString(1, 1, "Unlock failed");
-					HAL_Delay(3000);
-					return 1;
-				}
-			}
-			else
-			{
-				printf("错误2");
-				OLED_Clear();
-				OLED_ShowString(1, 1, "Unlock failed");
-				HAL_Delay(3000);
-				return 2;
-			}
-		}
-	}
-	return -1;
+    SearchResult match;
+    FingerprintStatus status = GZ_PollUnlock(&match);
+    if (status == FP_PENDING) return -1;
+    if (status == FP_TIMEOUT) {
+        fingerprint_ready = 0;
+        printf("Fingerprint timeout\r\n");
+        return -1;
+    }
+    OLED_Clear();
+    if (status == FP_RESULT && match.mathscore > 100) {
+        OLED_ShowString(1, 1, "Unlock success");
+        OLED_ShowString(2, 1, "Finger ID:");
+        OLED_ShowNum(2, 12, match.pageID, 1);
+        ControlServo();
+        return 0;
+    }
+    OLED_ShowString(1, 1, "Unlock failed");
+    HAL_Delay(3000);
+    return 1;
 }
 
 // 删除指纹

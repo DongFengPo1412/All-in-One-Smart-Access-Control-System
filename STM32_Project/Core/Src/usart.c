@@ -53,10 +53,17 @@ char *_sys_command_string(char *cmd, int len) { return NULL; }
 FILE __stdout;
 
 /* MDK??????fputc??, printf?????????fputc???????? */
+/* newlib _write calls __io_putchar. MDK uses fputc. */
+int __io_putchar(int ch)
+{
+  uint8_t byte = (uint8_t)ch;
+  return HAL_UART_Transmit(&huart3, &byte, 1, 5) == HAL_OK ? ch : EOF;
+}
+
 int fputc(int ch, FILE *f)
 {
-  HAL_UART_Transmit(&huart3, (uint8_t *)&ch, 1, 0xffff);
-  return ch;
+  (void)f;
+  return __io_putchar(ch);
 }
 
 int fgetc(FILE *f)
