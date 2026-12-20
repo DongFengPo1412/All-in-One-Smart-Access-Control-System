@@ -1,12 +1,10 @@
 #include "main.h"
-#include "RC522.H"
+#include "RC522.h"
+#include "card_slots.h"
 
 uint8_t UID[4], Temp[4];
 
-uint8_t UI0[4] = {0xFF, 0xFF, 0xFF, 0xFF}; // 卡0ID号
-uint8_t UI1[4] = {0xFF, 0xFF, 0xFF, 0xFF}; // 卡1ID号
-uint8_t UI2[4] = {0xFF, 0xFF, 0xFF, 0xFF}; // 卡2ID号
-uint8_t UI3[4] = {0xFF, 0xFF, 0xFF, 0xFF}; // 卡3ID号
+CardSlots cards;
 
 // RC522端口GPIO初始化
 void PcdInit()
@@ -670,7 +668,7 @@ void RFID_Init(void)
     M500PcdConfigISOType('A');
 }
 
-// 获取卡编号函数，返回卡编号1-3，非系统录入卡返回0，没有识别到卡返回5或6
+// Return slots 1-4, zero for no match, or 5/6 for reader errors.
 uint8_t Rc522Test(void)
 {
     uint8_t cardno;
@@ -678,25 +676,7 @@ uint8_t Rc522Test(void)
     {
         if (PcdAnticoll(UID) == MI_OK)
         {
-            cardno = 0;
-            if (UID[0] == UI0[0] && UID[1] == UI0[1] && UID[2] == UI0[2] && UID[3] == UI0[3])
-            {
-                cardno = 1;
-            }
-            else if (UID[0] == UI1[0] && UID[1] == UI1[1] && UID[2] == UI1[2] && UID[3] == UI1[3])
-            {
-                cardno = 2;
-            }
-            else if (UID[0] == UI2[0] && UID[1] == UI2[1] && UID[2] == UI2[2] && UID[3] == UI2[3])
-            {
-                cardno = 3;
-            }
-            else if (UID[0] == UI3[0] && UID[1] == UI3[1] && UID[2] == UI3[2] && UID[3] == UI3[3])
-            {
-                cardno = 4;
-            }
-            else
-                cardno = 0;
+            cardno = (uint8_t)(cards_find(&cards, UID) + 1);
         }
         else
             cardno = 5;

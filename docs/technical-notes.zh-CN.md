@@ -34,7 +34,7 @@ K210的本地登记和加载最多使用10个命名槽。按键时须仅检测�
 
 ## 持久化与舵机
 
-四个UID仍保存在 `0x08009000/04/08/0C`，每槽4字节；链接程序区限制为36 KiB，保留原UID页并使代码越界在链接时失败。物理Flash仍为64 KiB，页后空间暂不分配程序。写入仅限 UID 页内对齐的地址。每次尝试后重新读取四个槽位，同时检查 HAL 返回值和目标槽位的回读值。删除卡片时 OLED 和串口报告同一结果。没有事务或掉电恢复；刷写时仍需避免工具全片擦除。
+四个UID仍保存在 `0x08009000/04/08/0C`，每槽4字节；链接程序区限制为36 KiB，保留原UID页并使代码越界在链接时失败。物理Flash仍为64 KiB，页后空间暂不分配程序。写入仅限 UID 页内对齐的地址。[槽位管理](../STM32_Project/Core/Inc/card_slots.h)拒绝将空白和删除标记登记为 UID。写入后检查 HAL 返回值并回读四个槽位。更新失败时，目标槽位和意外变动的槽位在内存中停用。再次成功登记可恢复对应槽位，重启时按 Flash 实际内容重新加载。见[槽位回归测试](../tests/card_slots_test.c)。删除卡片时 OLED 和串口报告同一结果。没有事务或掉电恢复；刷写时仍需避免工具全片擦除。
 
 
 
@@ -62,7 +62,7 @@ OLED是PB6/7软件时序，发送0x78写地址且不检查ACK；不是已配置�
 
 ## 验证与未完成内容
 
-STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,468 B，data 128 B，bss 4,776 B）。WebAssembly 测试覆盖 8 项 ACK 解析、18 项事件、登记与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查及 5 项登记和 SD 读写的主机测试。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,204 B，data 112 B，bss 4,792 B）。WebAssembly 测试覆盖 RFID 槽位有效性和回读失败、 8 项 ACK 解析、18 项事件、登记与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查及 5 项登记和 SD 读写的主机测试。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
 
 指纹录入时，未检测到手指会继续等待。写入前若应答超时，屏幕显示 `AS608 TIMEOUT`，本次录入取消，指纹通道停用至重启。超时检查覆盖两次采图、两次特征提取、匹配和模板生成。任一步超时均不发起存储。
 

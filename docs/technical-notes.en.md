@@ -34,7 +34,7 @@ K210 local enrollment/loading is capped at ten named slots and requires one dete
 
 ## Persistence and servo
 
-Four UIDs retain `0x08009000/04/08/0C`, four bytes per slot. The linker limits program Flash to 36 KiB, preserving the original UID page and failing on program overflow. Physical capacity is still 64 KiB; space after that page is not allocated to code. Writes are restricted to aligned ranges within the UID page. After each attempt the firmware reloads all four slots and checks both HAL status and the selected UID against the requested value. The OLED and serial log report the same deletion result. Transactions and power-loss recovery are absent; avoid programmer mass erase when preserving enrollment.
+Four UIDs retain `0x08009000/04/08/0C`, four bytes per slot. The linker limits program Flash to 36 KiB, preserving the original UID page and failing on program overflow. Physical capacity is still 64 KiB; space after that page is not allocated to code. Writes are restricted to aligned ranges within the UID page. The [slot logic](../STM32_Project/Core/Inc/card_slots.h) reserves the erased and deleted values and rejects them at enrollment. After a write it checks the HAL result and reads back all four records. An unsuccessful update disables the target and any unexpectedly changed slots in RAM. A later successful update can restore a slot. Restarting reloads the existing Flash values. See the [slot regression](../tests/card_slots_test.c). The OLED and serial log report the same deletion result. Transactions and power-loss recovery are absent; avoid programmer mass erase when preserving enrollment.
 
 
 
@@ -62,7 +62,7 @@ OLED bit-bangs PB6/7, sends write address 0x78, and ignores ACK; this is not con
 
 ## Verification and incomplete work
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,468 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,204 B, data 112 B, bss 4,792 B). WebAssembly tests covered RFID slot validity and readback failures, 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
 
 The enrollment screen waits for a finger. A timeout before storage displays `AS608 TIMEOUT`, cancels enrollment and disables fingerprint requests until restart. This covers both image captures, both feature extractions, matching and template generation. No store is attempted after a timeout in these steps.
 

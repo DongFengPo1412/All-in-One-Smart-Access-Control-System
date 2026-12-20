@@ -17,7 +17,7 @@
 #include "RC522.h"
 #include "OLED.h"
 #include "key.h"
-#include "myflash.h"
+#include "card_slots.h"
 #include "Servo.h"
 #include "access_events.h"
 #include <stdio.h>
@@ -47,10 +47,6 @@ SysPara AS608Para; // 指纹模块AS608参数
 uint16_t ValidN;   // 模块内有效模板个数
 
 extern uint8_t UID[4], Temp[4];
-extern uint8_t UI0[4]; // 卡片0ID数组
-extern uint8_t UI1[4]; // 卡片1ID数组
-extern uint8_t UI2[4]; // 卡片2ID数组
-extern uint8_t UI3[4]; // 卡片3ID数组
 
 static uint8_t fingerprint_ready = 0;
 static HAL_StatusTypeDef card_store_status = HAL_ERROR;
@@ -66,9 +62,7 @@ static uint8_t ID_select = 0;	// ID选择
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
-void Read_Card_Flash(void); // 上电从flash中读取卡片ID
 int press_FR(void);			// 刷指纹
-void Add_Card_Flash(void);	// 将cardID 4字节 存入flash,判断ID 0-3
 uint8_t Del_FR(void);			// 删除指纹
 
 /* USER CODE END PFP */
@@ -98,7 +92,7 @@ int main(void)
         HAL_Delay(100);
     }
     if (!fingerprint_ready) printf("Fingerprint unavailable; card/face remain enabled\r\n");
-	Read_Card_Flash(); // 读取flash中的卡片ID
+	cards_load(&cards);
 	HAL_Delay(1000);
 	printf("Startup complete\r\n");
 	OLED_ShowString(2, 1, fingerprint_ready ? "  INIT SUCCESS! " : "AS608 OFFLINE");
@@ -143,38 +137,14 @@ int main(void)
 				{
 					if (PcdAnticoll(UID) == MI_OK)
 					{
-						if (UID[0] == UI0[0] && UID[1] == UI0[1] && UID[2] == UI0[2] && UID[3] == UI0[3])
+						int slot = cards_find(&cards, UID);
+						if (slot >= 0)
 						{
 							OLED_Clear();
 							OLED_ShowString(1, 1, "Unlock success");
-							OLED_ShowString(2, 1, "card ID: 0");
-							ControlServo();
-							menu_page = 0;
-							break;
-						}
-						else if (UID[0] == UI1[0] && UID[1] == UI1[1] && UID[2] == UI1[2] && UID[3] == UI1[3])
-						{
-							OLED_Clear();
-							OLED_ShowString(1, 1, "Unlock success");
-							OLED_ShowString(2, 1, "card ID: 1");
-							ControlServo();
-							menu_page = 0;
-							break;
-						}
-						else if (UID[0] == UI2[0] && UID[1] == UI2[1] && UID[2] == UI2[2] && UID[3] == UI2[3])
-						{
-							OLED_Clear();
-							OLED_ShowString(1, 1, "Unlock success");
-							OLED_ShowString(2, 1, "card ID: 2");
-							ControlServo();
-							menu_page = 0;
-							break;
-						}
-						else if (UID[0] == UI3[0] && UID[1] == UI3[1] && UID[2] == UI3[2] && UID[3] == UI3[3])
-						{
-							OLED_Clear();
-							OLED_ShowString(1, 1, "Unlock success");
-							OLED_ShowString(2, 1, "card ID: 3");
+							char label[] = "card ID: 0";
+							label[sizeof(label) - 2] = (char)('0' + slot);
+							OLED_ShowString(2, 1, label);
 							ControlServo();
 							menu_page = 0;
 							break;
@@ -309,10 +279,10 @@ int main(void)
 					{
 						// 存储卡片ID
 						printf("UID: %x %x %x %x\r\n", UID[0], UID[1], UID[2], UID[3]);
-						Add_Card_Flash();
+						card_store_status = cards_store(&cards, ID_select, UID);
 						OLED_Clear();
 						OLED_ShowString(2, 1, "   Add card");
-						OLED_ShowString(3, 1, card_store_status == HAL_OK ? "   success" : "FLASH ERROR");
+						OLED_ShowString(3, 1, card_store_status == HAL_OK ? "   success" : "  Store failed");
 						HAL_Delay(3000);
 						menu_page = 1;
 						ID_select = 0;
@@ -389,11 +359,7 @@ int main(void)
 				else if (keynum == 2)
 				{
 					// 删除卡片
-					UID[0] = 0;
-					UID[1] = 0;
-					UID[2] = 0;
-					UID[3] = 0;
-					Add_Card_Flash();
+					card_store_status = cards_store(&cards, ID_select, NULL);
 					printf("Delete card %u: %s\r\n", (unsigned)ID_select,
 					       card_store_status == HAL_OK ? "success" : "FLASH ERROR");
 					OLED_Clear();
@@ -567,32 +533,6 @@ void assert_failed(uint8_t *file, uint32_t line)
 
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
 
-// 上电从flash中读取卡片ID
-void Read_Card_Flash()
-{
-	uint16_t cardID[2];
-	stmflash_read(0X08009000, cardID, 2);
-	UI0[0] = cardID[0] >> 8;
-	UI0[1] = cardID[0];
-	UI0[2] = cardID[1] >> 8;
-	UI0[3] = cardID[1];
-	stmflash_read(0X08009004, cardID, 2);
-	UI1[0] = cardID[0] >> 8;
-	UI1[1] = cardID[0];
-	UI1[2] = cardID[1] >> 8;
-	UI1[3] = cardID[1];
-	stmflash_read(0X08009008, cardID, 2);
-	UI2[0] = cardID[0] >> 8;
-	UI2[1] = cardID[0];
-	UI2[2] = cardID[1] >> 8;
-	UI2[3] = cardID[1];
-	stmflash_read(0X0800900C, cardID, 2);
-	UI3[0] = cardID[0] >> 8;
-	UI3[1] = cardID[0];
-	UI3[2] = cardID[1] >> 8;
-	UI3[3] = cardID[1];
-}
-
 // 刷指纹
 int press_FR(void)
 {
@@ -623,37 +563,6 @@ uint8_t Del_FR(void)
 {
 	if (!fingerprint_ready) return 0xff;
 	return GZ_DeletChar(ID_select, 1); // 删除单个指纹
-}
-
-// 将cardID 4字节 存入flash,判断ID 0-3
-void Add_Card_Flash()
-{
-    card_store_status = HAL_ERROR;
-	uint16_t cardID[2];
-	cardID[0] = UID[0] << 8 | UID[1];
-	cardID[1] = UID[2] << 8 | UID[3];
-	if (ID_select == 0)
-	{
-		card_store_status = stmflash_write(0X08009000, cardID, 2);
-	}
-	else if (ID_select == 1)
-	{
-		card_store_status = stmflash_write(0X08009004, cardID, 2);
-	}
-	else if (ID_select == 2)
-	{
-		card_store_status = stmflash_write(0X08009008, cardID, 2);
-	}
-	else if (ID_select == 3)
-	{
-		card_store_status = stmflash_write(0X0800900C, cardID, 2);
-	}
-	/* Reload all four slots after any attempt, including a failed page write. */
-	Read_Card_Flash();
-	const uint8_t *slots[] = { UI0, UI1, UI2, UI3 };
-	if (ID_select >= 4) return;
-	for (unsigned i = 0; i < 4; ++i)
-		if (slots[ID_select][i] != UID[i]) card_store_status = HAL_ERROR;
 }
 
 /* USER CODE END 0 */

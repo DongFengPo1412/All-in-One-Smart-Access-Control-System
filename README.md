@@ -29,7 +29,7 @@ Branches are polled rather than all authentication running concurrently. Any acc
 
 | Feature | Current source |
 | :--- | :--- |
-| Card access | Request/level-one anticollision, four-byte UID comparison against four registered slots. |
+| Card access | Request and level-one anticollision return a four-byte UID. Only active records in the four slots participate in matching. Erased and deleted slots are excluded. |
 | Fingerprint access/management | USART1 at 57600; module capture, features, two captures/matching, template storage/search; unlock score strictly above 100. |
 | Face access/enrollment | K210 YOLO2 API, five-point affine alignment, encoded features/library comparison; score strictly above 80 sends `1`; the local button enrolls a single detected face after a complete SD write. |
 | Interaction/storage | The four-key OLED menu requires confirmation before enrolling a card or fingerprint in slots 0–3. Each fingerprint confirmation permits one store request. UIDs reside in STM32 Flash, face features on SD, and templates in the fingerprint module. |
@@ -43,7 +43,7 @@ Branches are polled rather than all authentication running concurrently. Any acc
 
 [Historical demonstration](https://www.bilibili.com/video/BV1qi3UzGEwH) and photos show the prototype, not measured sub-100 ms latency, FAR/FRR, or long-term reliability.
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,468 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling.
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,204 B, data 112 B, bss 4,792 B). WebAssembly tests covered RFID slot validity and readback failures, 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling.
 
 The enrollment screen waits for a finger. A timeout before storage displays `AS608 TIMEOUT`, cancels enrollment and disables fingerprint requests until restart.
 
