@@ -52,7 +52,7 @@ Existing local `K210_Project/data.txt` is ignored and absent from clones. Do not
 
 ## Operation and historical photos
 
-Startup enters access mode. Key1 opens/cycles menus, Key2 confirms; Key3/4 generally return to menu/home, with page-specific differences in main. Card/fingerprint enrollment slots are 0–3. Face enrollment uses the K210 board button; STM32 does not provide working remote face enrollment/clear.
+From access mode, use Key1 to open the menu or cycle through options and Key2 to select an option. On either enrollment page, use Key1 to select slot 0–3 and press Key2 again to authorize overwriting that slot. Present the card or finger when prompted. Changing slots cancels confirmation. Key3 returns to the menu and Key4 to the home screen, both discarding the selection. Face enrollment uses the K210 board button; STM32 does not provide working remote face enrollment/clear.
 
 | Historical card | Historical fingerprint | Historical face |
 | :---: | :---: | :---: |
@@ -64,7 +64,7 @@ These record the course prototype, not this audit's testing or security approval
 
 ## Checks and troubleshooting
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,276 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 10 access and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check.
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,344 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 15 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check.
 
 The unlock screen keeps polling cards, face events and AS608 replies while a key is held. If a valid reply is pending when the 2 s deadline has elapsed, the controller discards it and retries once from image capture. A missing reply or a second timeout disables fingerprint operations until restart. The GCC build routes `printf` through `__io_putchar` to USART3.
 

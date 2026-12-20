@@ -34,7 +34,7 @@ K210 local enrollment/loading is capped at ten named slots and clear now updates
 
 ## Persistence and servo
 
-Four UIDs retain `0x08009000/04/08/0C`, four bytes per slot. The linker limits program Flash to 36 KiB, preserving the original UID page and failing on program overflow. Physical capacity is still 64 KiB; space after that page is not allocated to code. Writes are restricted to aligned ranges within the UID page, check HAL status and report failure in the UI. Transactions and power-loss recovery are absent; avoid programmer mass erase when preserving enrollment.
+Four UIDs retain `0x08009000/04/08/0C`, four bytes per slot. The linker limits program Flash to 36 KiB, preserving the original UID page and failing on program overflow. Physical capacity is still 64 KiB; space after that page is not allocated to code. Writes are restricted to aligned ranges within the UID page. After each attempt the firmware reloads all four slots and checks both HAL status and the selected UID against the requested value. The OLED and serial log report the same deletion result. Transactions and power-loss recovery are absent; avoid programmer mass erase when preserving enrollment.
 
 
 
@@ -62,7 +62,7 @@ OLED bit-bangs PB6/7, sends write address 0x78, and ignores ACK; this is not con
 
 ## Verification and incomplete work
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,276 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 10 access and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,344 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 15 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
 
 The unlock screen keeps polling cards, face events and AS608 replies while a key is held. If a valid reply is pending when the 2 s deadline has elapsed, the controller discards it and retries once from image capture. A missing reply or a second timeout disables fingerprint operations until restart. The GCC build routes `printf` through `__io_putchar` to USART3.
 

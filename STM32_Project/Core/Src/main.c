@@ -205,6 +205,7 @@ int main(void)
 			if (!GZ_EndUnlock()) fingerprint_ready = 0;
 			break;
 		case 1:
+			ID_select = 0;
 			OLED_Clear(); // 清屏
 			switch (menu_select)
 			{
@@ -283,43 +284,24 @@ int main(void)
 
 			break;
 		case 2:
+		{
+			Enrollment entry = {0};
 			OLED_Clear();
-			OLED_ShowString(2, 1, "Please Add Card");
+			OLED_ShowString(1, 1, "Add card");
 			while (1)
 			{
+				OLED_ShowString(2, 1, entry.confirmed ? "Present card    " : "K2: overwrite?  ");
+				OLED_ShowString(3, 1, "Slot ");
+				OLED_ShowNum(3, 6, entry.slot, 1);
 				keynum = Key_Scan();
-				if (keynum == 1)
+				enrollment_key(&entry, keynum);
+				if (keynum == 3 || keynum == 4)
 				{
-					ID_select++;
-					if (ID_select > 3)
-						ID_select = 0;
-				}
-				else if (keynum == 4) // 返回主菜单
-				{
-					menu_page = 0;
+					menu_page = keynum == 3 ? 1 : 0;
 					break;
 				}
-				else if (keynum == 3) // 返回上一级
-				{
-					menu_page = 1;
-					break;
-				}
-				if (ID_select == 0)
-				{
-					OLED_ShowString(3, 1, "   Card 0");
-				}
-				else if (ID_select == 1)
-				{
-					OLED_ShowString(3, 1, "   Card 1");
-				}
-				else if (ID_select == 2)
-				{
-					OLED_ShowString(3, 1, "   Card 2");
-				}
-				else if (ID_select == 3)
-				{
-					OLED_ShowString(3, 1, "   Card 3");
-				}
+				if (!entry.confirmed || keynum == 2) continue;
+				ID_select = entry.slot;
 				if (PcdRequest(REQ_ALL, Temp) == MI_OK)
 				{
 					printf("请求成功\r\n");
@@ -327,36 +309,7 @@ int main(void)
 					{
 						// 存储卡片ID
 						printf("UID: %x %x %x %x\r\n", UID[0], UID[1], UID[2], UID[3]);
-						if (ID_select == 0)
-						{
-							UI0[0] = UID[0];
-							UI0[1] = UID[1];
-							UI0[2] = UID[2];
-							UI0[3] = UID[3];
-						}
-						else if (ID_select == 1)
-						{
-							UI1[0] = UID[0];
-							UI1[1] = UID[1];
-							UI1[2] = UID[2];
-							UI1[3] = UID[3];
-						}
-						else if (ID_select == 2)
-						{
-							UI2[0] = UID[0];
-							UI2[1] = UID[1];
-							UI2[2] = UID[2];
-							UI2[3] = UID[3];
-						}
-						else if (ID_select == 3)
-						{
-							UI3[0] = UID[0];
-							UI3[1] = UID[1];
-							UI3[2] = UID[2];
-							UI3[3] = UID[3];
-						}
 						Add_Card_Flash();
-                        Read_Card_Flash();
 						OLED_Clear();
 						OLED_ShowString(2, 1, "   Add card");
 						OLED_ShowString(3, 1, card_store_status == HAL_OK ? "   success" : "FLASH ERROR");
@@ -369,53 +322,31 @@ int main(void)
 			}
 
 			break;
+		}
 		case 3:
+		{
+			Enrollment entry = {0};
             if (!fingerprint_ready) {
                 OLED_Clear(); OLED_ShowString(2, 1, "AS608 OFFLINE");
                 HAL_Delay(1000); menu_page = 1; break;
             }
 			OLED_Clear();
-			OLED_ShowString(2, 1, "  please finger1");
+			OLED_ShowString(1, 1, "Add finger");
 			while (1)
 			{
-				uint8_t ensure = 0;
+				OLED_ShowString(2, 1, entry.confirmed ? "Place finger    " : "K2: overwrite?  ");
+				OLED_ShowString(3, 1, "Slot ");
+				OLED_ShowNum(3, 6, entry.slot, 1);
 				keynum = Key_Scan();
-				if (keynum == 1)
+				enrollment_key(&entry, keynum);
+				if (keynum == 3 || keynum == 4)
 				{
-					ID_select++;
-					if (ID_select > 3)
-						ID_select = 0;
-				}
-				else if (keynum == 2)
-				{
-					menu_page = 1;
-				}
-				else if (keynum == 3) // 返回主菜单
-				{
-					menu_page = 1;
+					menu_page = keynum == 3 ? 1 : 0;
 					break;
 				}
-				else if (keynum == 4) // 返回上一级
-				{
-					menu_page = 0;
-					break;
-				}
-				if (ID_select == 0)
-				{
-					OLED_ShowString(3, 1, "   Finger 0");
-				}
-				else if (ID_select == 1)
-				{
-					OLED_ShowString(3, 1, "   Finger 1");
-				}
-				else if (ID_select == 2)
-				{
-					OLED_ShowString(3, 1, "   Finger 2");
-				}
-				else if (ID_select == 3)
-				{
-					OLED_ShowString(3, 1, "   Finger 3");
-				}
+				if (!entry.confirmed || keynum == 2) continue;
+				ID_select = entry.slot;
+				uint8_t ensure = 0;
 				// 录入指纹
 				ensure = GZ_GetImage();
 				if (ensure == 0x00)
@@ -457,6 +388,7 @@ int main(void)
 				}
 			}
 			break;
+		}
 		case 4:
 			OLED_Clear();
 			OLED_ShowString(2, 1, "  Delete card1");
@@ -476,37 +408,9 @@ int main(void)
 					UID[1] = 0;
 					UID[2] = 0;
 					UID[3] = 0;
-					if (ID_select == 0)
-					{
-						UI0[0] = UID[0];
-						UI0[1] = UID[1];
-						UI0[2] = UID[2];
-						UI0[3] = UID[3];
-					}
-					else if (ID_select == 1)
-					{
-						UI1[0] = UID[0];
-						UI1[1] = UID[1];
-						UI1[2] = UID[2];
-						UI1[3] = UID[3];
-					}
-					else if (ID_select == 2)
-					{
-						UI2[0] = UID[0];
-						UI2[1] = UID[1];
-						UI2[2] = UID[2];
-						UI2[3] = UID[3];
-					}
-					else if (ID_select == 3)
-					{
-						UI3[0] = UID[0];
-						UI3[1] = UID[1];
-						UI3[2] = UID[2];
-						UI3[3] = UID[3];
-					}
 					Add_Card_Flash();
-                        Read_Card_Flash();
-					printf("删除卡片成功\r\n");
+					printf("Delete card %u: %s\r\n", (unsigned)ID_select,
+					       card_store_status == HAL_OK ? "success" : "FLASH ERROR");
 					OLED_Clear();
 					OLED_ShowString(2, 1, "  Delete card");
 					OLED_ShowString(3, 1, card_store_status == HAL_OK ? "   success" : "FLASH ERROR");
@@ -759,6 +663,12 @@ void Add_Card_Flash()
 	{
 		card_store_status = stmflash_write(0X0800900C, cardID, 2);
 	}
+	/* Reload all four slots after any attempt, including a failed page write. */
+	Read_Card_Flash();
+	const uint8_t *slots[] = { UI0, UI1, UI2, UI3 };
+	if (ID_select >= 4) return;
+	for (unsigned i = 0; i < 4; ++i)
+		if (slots[ID_select][i] != UID[i]) card_store_status = HAL_ERROR;
 }
 
 /* USER CODE END 0 */

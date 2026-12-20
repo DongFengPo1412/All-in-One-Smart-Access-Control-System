@@ -23,5 +23,21 @@ int run_tests(void)
     if (__builtin_strcmp(delete_status(0), "   success")) return 8;
     if (__builtin_strcmp(delete_status(0xff), "  No valid ACK")) return 9;
     if (__builtin_strcmp(delete_status(0x10), "  Delete failed")) return 10;
+    Enrollment e1 = {0};
+    enrollment_key(&e1, 0);
+    if (e1.confirmed || e1.slot != 0) return 11;
+    enrollment_key(&e1, 2);
+    enrollment_key(&e1, 0);
+    if (!e1.confirmed) return 12;
+    enrollment_key(&e1, 1);
+    if (e1.confirmed || e1.slot != 1) return 13;
+    for (int i = 0; i < 3; ++i) enrollment_key(&e1, 1);
+    if (e1.slot != 0 || e1.confirmed) return 14;
+    for (int key = 3; key <= 4; ++key) {
+        enrollment_key(&e1, 1);
+        enrollment_key(&e1, 2);
+        enrollment_key(&e1, key);
+        if (e1.confirmed || e1.slot != 0) return 15;
+    }
     return 0;
 }

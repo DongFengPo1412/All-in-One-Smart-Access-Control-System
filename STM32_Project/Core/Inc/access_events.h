@@ -38,6 +38,25 @@ static inline uint8_t face_take(volatile FaceEvent *event, uint32_t now)
     return event->listening && now - event->received_ms < FACE_EVENT_TTL_MS;
 }
 
+/* Require a separate confirmation on the selected slot, even when the
+ * sensor cannot report whether a template is already stored there. */
+typedef struct {
+    uint8_t slot;
+    uint8_t confirmed;
+} Enrollment;
+
+static inline void enrollment_key(Enrollment *entry, uint8_t key)
+{
+    if (key == 1) {
+        entry->slot = (entry->slot + 1u) % 4u;
+        entry->confirmed = 0;
+    } else if (key == 2) {
+        entry->confirmed = 1;
+    } else if (key == 3 || key == 4) {
+        entry->slot = entry->confirmed = 0;
+    }
+}
+
 static inline char *delete_status(uint8_t ack)
 {
     if (ack == 0) return "   success";
