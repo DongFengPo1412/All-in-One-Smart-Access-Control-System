@@ -136,6 +136,36 @@ static int check_delayed_poll(void)
     return 0;
 }
 
+static int check_management_timeout(void)
+{
+    uint16_t count = 42;
+    // A valid rejection leaves the channel usable.
+    ack(0x10, -1);
+    if (GZ_DeletChar(0, 1) != 0x10) return 36;
+    ack(0, -1);
+    if (GZ_StoreChar(CharBuffer2, 1) != 0) return 37;
+    ack(0, 0);
+    if (GZ_ValidTempleteNum(&count) || count != 2) return 38;
+    ack(0, -1);
+    if (GZ_DeletChar(1, 1)) return 39;
+
+    for (int op = 0; op < 3; ++op) {
+        management_timeout = 0; // independent cold starts
+        sent = now = 0;
+        uint8_t result = op == 0 ? GZ_DeletChar(0, 1) :
+                         op == 1 ? GZ_StoreChar(CharBuffer2, 0) :
+                                   GZ_ValidTempleteNum(&count);
+        if (result != 0xff || now != 2000 || count != 2) return 40;
+        delay_ms(1);
+        ack(0, op == 2 ? 0 : -1);
+        delay_ms(2999);
+        if (GZ_DeletChar(1, 1) != 0xff || GZ_StoreChar(CharBuffer2, 1) != 0xff ||
+            GZ_ValidTempleteNum(&count) != 0xff || sent || now != 5000 || count != 2) return 41;
+        RX_len = 0;
+    }
+    return 0;
+}
+
 int run_tests(void)
 {
     int rc = check_enrollment();
@@ -190,5 +220,5 @@ int run_tests(void)
     if (!GZ_EndUnlock() || RX_len) return 13;
     if (GZ_PollUnlock(&result) != FP_PENDING || command != 1) return 14;
     if (GZ_EndUnlock()) return 15;
-    return 0;
+    return check_management_timeout();
 }

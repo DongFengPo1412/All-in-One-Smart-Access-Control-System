@@ -330,13 +330,17 @@ int main(void)
 				ID_select = entry.slot;
 				ensure = GZ_StoreChar(CharBuffer2, ID_select); // 储存模板
 				// One confirmed slot permits one store attempt. An absent ACK is ambiguous.
+				if (ensure == 0xff) fingerprint_ready = 0;
 				char *status = store_status(ensure);
 				printf("Store finger %u: %s\r\n", (unsigned)ID_select, status);
 				OLED_Clear();
 				OLED_ShowString(2, 1, "  Add finger");
 				OLED_ShowString(3, 1, status);
-				if (ensure == 0 && GZ_ValidTempleteNum(&ValidN) == 0)
-					printf("指纹库中有%d个指纹", ValidN);
+				if (ensure == 0) {
+                    uint8_t count_ack = GZ_ValidTempleteNum(&ValidN);
+                    if (count_ack == 0xff) fingerprint_ready = 0;
+                    if (count_ack == 0) printf("指纹库中有%d个指纹", ValidN);
+                }
 				HAL_Delay(3000);
 				menu_page = 1;
 				ID_select = 0;
@@ -562,7 +566,9 @@ int press_FR(void)
 uint8_t Del_FR(void)
 {
 	if (!fingerprint_ready) return 0xff;
-	return GZ_DeletChar(ID_select, 1); // 删除单个指纹
+	uint8_t ack = GZ_DeletChar(ID_select, 1);
+    if (ack == 0xff) fingerprint_ready = 0;
+    return ack; // 删除单个指纹
 }
 
 /* USER CODE END 0 */

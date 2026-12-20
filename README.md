@@ -43,9 +43,9 @@ Branches are polled rather than all authentication running concurrently. Any acc
 
 [Historical demonstration](https://www.bilibili.com/video/BV1qi3UzGEwH) and photos show the prototype, not measured sub-100 ms latency, FAR/FRR, or long-term reliability.
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,168 B, data 112 B, bss 4,792 B). WebAssembly tests covered RFID slot validity and readback failures, 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling.
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,256 B, data 112 B, bss 4,800 B). WebAssembly tests covered RFID slot validity and readback failures, 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling.
 
-The enrollment screen waits for a finger. A timeout before storage displays `AS608 TIMEOUT`, cancels enrollment and disables fingerprint requests until restart.
+The enrollment screen waits for a finger. A timeout before storage displays `AS608 TIMEOUT`, cancels enrollment and disables fingerprint requests until restart. A timeout while storing or deleting a template or reading the template count also disables fingerprint requests until restart. This keeps a late reply from confirming the next command. Card and face recognition remain available.
 
 The unlock screen keeps polling cards, face events and AS608 replies while a key is held. If a valid reply is pending when the 2 s deadline has elapsed, the controller discards it and retries once from image capture. A missing reply or a second timeout disables fingerprint operations until restart. The GCC build routes `printf` through `__io_putchar` to USART3.
 

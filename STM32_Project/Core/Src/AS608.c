@@ -219,6 +219,17 @@ uint8_t GZ_PrepareEnrollment(void)
     return ack;
 }
 
+/* Management ACKs carry no command ID. Once an ACK is missing, a
+ * subsequent reply cannot be attributed safely until restart. */
+static uint8_t management_timeout;
+
+static uint8_t management_ack(const uint8_t *packet)
+{
+    if (packet) return packet[9];
+    management_timeout = 1;
+    return 0xff;
+}
+
 // 储存模板 GZ_StoreChar
 // 功能:将 CharBuffer1 或 CharBuffer2 中的模板文件存到 PageID 号flash数据库位置。
 // 参数:  BufferID @ref charBuffer1:0x01	charBuffer1:0x02
@@ -226,9 +237,8 @@ uint8_t GZ_PrepareEnrollment(void)
 // 说明:  模块返回确认字
 uint8_t GZ_StoreChar(uint8_t BufferID, uint16_t PageID)
 {
+    if (management_timeout) return 0xff;
 	uint16_t temp;
-	uint8_t ensure;
-	uint8_t *data;
 	SendHead();
 	SendAddr();
 	SendFlag(0x01); // 命令包标识
@@ -239,12 +249,7 @@ uint8_t GZ_StoreChar(uint8_t BufferID, uint16_t PageID)
 	Com_SendData(PageID);
 	temp = 0x01 + 0x06 + 0x06 + BufferID + (PageID >> 8) + (uint8_t)PageID;
 	SendCheck(temp);
-	data = JudgeStr(2000, 1);
-	if (data)
-		ensure = data[9];
-	else
-		ensure = 0xff;
-	return ensure;
+	return management_ack(JudgeStr(2000, 1));
 }
 // 删除模板 GZ_DeletChar
 // 功能:  删除flash数据库中指定ID号开始的N个指纹模板
@@ -252,9 +257,8 @@ uint8_t GZ_StoreChar(uint8_t BufferID, uint16_t PageID)
 // 说明:  模块返回确认字
 uint8_t GZ_DeletChar(uint16_t PageID, uint16_t N)
 {
+    if (management_timeout) return 0xff;
 	uint16_t temp;
-	uint8_t ensure;
-	uint8_t *data;
 	SendHead();
 	SendAddr();
 	SendFlag(0x01); // 命令包标识
@@ -266,12 +270,7 @@ uint8_t GZ_DeletChar(uint16_t PageID, uint16_t N)
 	Com_SendData(N);
 	temp = 0x01 + 0x07 + 0x0C + (PageID >> 8) + (uint8_t)PageID + (N >> 8) + (uint8_t)N;
 	SendCheck(temp);
-	data = JudgeStr(2000, 1);
-	if (data)
-		ensure = data[9];
-	else
-		ensure = 0xff;
-	return ensure;
+	return management_ack(JudgeStr(2000, 1));
 }
 // 清空指纹库 GZ_Empty
 // 功能:  删除flash数据库中所有指纹模板
@@ -554,9 +553,8 @@ uint8_t GZ_EndUnlock(void)
 // 说明: 模块返回确认字+有效模板个数ValidN
 uint8_t GZ_ValidTempleteNum(uint16_t *ValidN)
 {
+    if (management_timeout) return 0xff;
 	uint16_t temp;
-	uint8_t ensure;
-	uint8_t *data;
 	SendHead();
 	SendAddr();
 	SendFlag(0x01); // 命令包标识
@@ -564,16 +562,10 @@ uint8_t GZ_ValidTempleteNum(uint16_t *ValidN)
 	Sendcmd(0x1d);
 	temp = 0x01 + 0x03 + 0x1d;
 	SendCheck(temp);
-	data = JudgeStr(2000, 3);
-	if (data)
-	{
-		ensure = data[9];
-		if (ensure == 0) *ValidN = (data[10] << 8) + data[11];
-	}
-	else
-		ensure = 0xff;
-
-	return ensure;
+	uint8_t *data = JudgeStr(2000, 3);
+    uint8_t ensure = management_ack(data);
+    if (ensure == 0) *ValidN = (data[10] << 8) + data[11];
+    return ensure;
 }
 // 与AS608握手 GZ_HandShake
 // 参数: GZ_Addr地址指针
