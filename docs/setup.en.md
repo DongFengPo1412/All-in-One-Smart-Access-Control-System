@@ -64,7 +64,7 @@ These record the course prototype, not this audit's testing or security approval
 
 ## Checks and troubleshooting
 
-ARM GCC 13.3 compiled and linked the STM32 firmware (text 20,056 B, data 128 B, bss 4,768 B). Clang/WebAssembly and Node.js passed 8 ACK parser cases and 10 access event and deletion checks. The K210 script passed a syntax check.
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,016 B, data 128 B, bss 4,768 B). WebAssembly tests covered 8 ACK parser cases, 10 access and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check.
 
 | Problem | Inspect |
 | :--- | :--- |

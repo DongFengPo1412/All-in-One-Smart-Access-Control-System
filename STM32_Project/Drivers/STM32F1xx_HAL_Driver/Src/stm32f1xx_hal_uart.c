@@ -3222,7 +3222,6 @@ HAL_StatusTypeDef UART_Start_Receive_IT(UART_HandleTypeDef *huart, uint8_t *pDat
 
   /* Enable the UART Data Register not empty Interrupt */
   __HAL_UART_ENABLE_IT(huart, UART_IT_RXNE);
-  __HAL_UART_ENABLE_IT(huart, UART_IT_IDLE);
   return HAL_OK;
 }
 

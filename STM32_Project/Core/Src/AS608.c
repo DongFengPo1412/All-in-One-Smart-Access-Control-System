@@ -362,7 +362,7 @@ uint8_t GZ_SetAddr(uint32_t GZ_addr)
 // 说明:  模块返回确认字
 uint8_t GZ_WriteNotepad(uint8_t NotePageNum, uint8_t *Byte32)
 {
-	uint16_t temp;
+	uint16_t temp = 0;
 	uint8_t ensure, i;
 	uint8_t *data;
 	SendHead();

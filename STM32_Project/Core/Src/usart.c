@@ -135,7 +135,10 @@ void MX_USART2_UART_Init(void)
     Error_Handler();
   }
   /* USER CODE BEGIN USART2_Init 2 */
-  HAL_UART_Receive_IT(&huart2, (uint8_t *)g_rx2_buffer, RXBUFFERSIZE_UART2);
+  if (HAL_UART_Receive_IT(&huart2, g_rx2_buffer, RXBUFFERSIZE_UART2) != HAL_OK)
+  {
+    Error_Handler();
+  }
   /* USER CODE END USART2_Init 2 */
 }
 void MX_USART3_UART_Init(void)
@@ -195,7 +198,8 @@ void HAL_UART_MspInit(UART_HandleTypeDef *uartHandle)
     /* USART1 interrupt Init */
     HAL_NVIC_SetPriority(USART1_IRQn, 3, 3);
     HAL_NVIC_EnableIRQ(USART1_IRQn);
-  __HAL_UART_ENABLE_IT(uartHandle, UART_IT_IDLE);
+    /* Only the variable-length fingerprint packets need an IDLE interrupt. */
+    __HAL_UART_ENABLE_IT(uartHandle, UART_IT_IDLE);
     /* USER CODE BEGIN USART1_MspInit 1 */
 
     /* USER CODE END USART1_MspInit 1 */
@@ -332,19 +336,15 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
   }
   else if (huart->Instance == USART2)
   {
-    //多了以下代码就不会出现中断一次卡死的问题，
+    /* Do not read DR again to clear IDLE: it may already contain the next byte. */
     static uint8_t ack[] = "OK";
+    uint8_t event = g_rx2_buffer[0];
+    HAL_UART_Receive_IT(&huart2, g_rx2_buffer, RXBUFFERSIZE_UART2);
     HAL_UART_Transmit_IT(&huart2, ack, 2);
-    //  清楚接收中断标志位
-    __HAL_UART_CLEAR_IDLEFLAG(&huart2);
-    // 打印接收到的数据是否为'1'，若是则解锁成功
-    if (g_rx2_buffer[0] == 0x31)
+    if (event == '1')
     {
       face_notify(&face_event, HAL_GetTick());
-      // HAL_UART_Transmit(&huart2, (uint8_t *)"unlock success!\r\n", 17, 0xffff);
     }
-    HAL_UART_Receive_IT(&huart2, g_rx2_buffer, RXBUFFERSIZE_UART2);
-    __HAL_UART_CLEAR_IDLEFLAG(&huart2);
   }
 }
 

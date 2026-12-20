@@ -64,7 +64,7 @@ STM32需STM32CubeIDE、ARM工具链、调试器；K210需匹配旧MaixPy KPU接�
 
 ## 检查与故障定位
 
-STM32 固件通过 ARM GCC 13.3 编译和链接（text 20,056 B，data 128 B，bss 4,768 B）。用 Clang 编译为 WebAssembly 后在 Node.js 中通过 8 项 ACK 解析和 10 项事件与删除状态测试。K210 脚本通过语法检查。
+STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,016 B，data 128 B，bss 4,768 B）。WebAssembly 测试覆盖 8 项 ACK 解析、10 项事件与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查。
 
 | 问题 | 排查 |
 | :--- | :--- |

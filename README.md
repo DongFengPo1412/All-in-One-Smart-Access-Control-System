@@ -43,7 +43,7 @@ Branches are polled rather than all authentication running concurrently. Any acc
 
 [Historical demonstration](https://www.bilibili.com/video/BV1qi3UzGEwH) and photos show the prototype, not measured sub-100 ms latency, FAR/FRR, or long-term reliability.
 
-ARM GCC 13.3 compiled and linked the STM32 firmware (text 20,056 B, data 128 B, bss 4,768 B). Clang/WebAssembly and Node.js passed 8 ACK parser cases and 10 access event and deletion checks. The K210 script passed a syntax check.
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,016 B, data 128 B, bss 4,768 B). WebAssembly tests covered 8 ACK parser cases, 10 access and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check.
 
 ## Quick start
 
@@ -68,6 +68,6 @@ Application license: [MIT](LICENSE). ST HAL/CMSIS, attributed peripheral/Flash c
 
 ## Maintenance revision (2026-10)
 
-Fingerprint ACKs now have bounded length, address and additive-checksum validation. Receive length is 16-bit; the ISR publishes a separate snapshot and IDLE is enabled explicitly. USART2 uses nonblocking best-effort acknowledgement and a single receive rearm. Startup attempts AS608 at most five times; absence disables fingerprint operations while preserving card/face paths.
+Fingerprint ACKs now have bounded length, address and additive-checksum validation. Only USART1 uses IDLE interrupts to delimit fingerprint frames. The ISR publishes a snapshot with a 16-bit length. USART2 rearms after each K210 byte and sends a nonblocking, best-effort acknowledgement. Startup attempts AS608 at most five times; absence disables fingerprint operations while preserving card/face paths.
 
 The [eight ACK parser cases](tests/as608_packet_test.c) ran in Node.js after compilation to WebAssembly with Clang. They cover valid frames, truncation, address and checksum errors, and payload length checks.

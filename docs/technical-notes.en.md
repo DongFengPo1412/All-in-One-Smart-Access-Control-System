@@ -54,7 +54,7 @@ Page 0 checks the latest face event, key, card, then fingerprints when no card i
 
 The unlock screen accepts each face event once, within 1 s of receipt. Leaving the screen clears pending events. Fingerprint deletion reports success only for an AS608 confirmation code of `0x00`. A rejected request and a missing reply produce distinct messages.
 
-Fingerprint ACKs now have bounded length, address and additive-checksum validation. Receive length is 16-bit; the ISR publishes a separate snapshot and IDLE is enabled explicitly. USART2 uses nonblocking best-effort acknowledgement and a single receive rearm. Startup attempts AS608 at most five times; absence disables fingerprint operations while preserving card/face paths.
+Fingerprint ACKs now have bounded length, address and additive-checksum validation. Only USART1 uses IDLE interrupts to delimit fingerprint frames. The ISR publishes a snapshot with a 16-bit length. USART2 rearms after each K210 byte and sends a nonblocking, best-effort acknowledgement. Startup attempts AS608 at most five times; absence disables fingerprint operations while preserving card/face paths.
 
 OLED bit-bangs PB6/7, sends write address 0x78, and ignores ACK; this is not configured hardware I2C. RC522 also uses GPIO software SPI. Two processors do not establish electrical isolation or a security boundary.
 
@@ -62,7 +62,7 @@ OLED bit-bangs PB6/7, sends write address 0x78, and ignores ACK; this is not con
 
 ## Verification and incomplete work
 
-ARM GCC 13.3 compiled and linked the STM32 firmware (text 20,056 B, data 128 B, bss 4,768 B). Clang/WebAssembly and Node.js passed 8 ACK parser cases and 10 access event and deletion checks. The K210 script passed a syntax check. [access_events_test.c](../tests/access_events_test.c)
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,016 B, data 128 B, bss 4,768 B). WebAssembly tests covered 8 ACK parser cases, 10 access and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c)
 
 The `.ioc` contains basic RCC/NVIC only, zero peripherals, and 8 MHz clocks, unlike handwritten 72 MHz/peripheral source. Regeneration is not a verified recovery method. The ARM GCC link is verified; CubeIDE regeneration and physical UART timing are not.
 

@@ -27,7 +27,6 @@
 /* USER CODE BEGIN Includes */
 extern UART_HandleTypeDef huart1;
 extern UART_HandleTypeDef huart2;
-extern int g_rx2_buffer[RXBUFFERSIZE_UART2];
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
