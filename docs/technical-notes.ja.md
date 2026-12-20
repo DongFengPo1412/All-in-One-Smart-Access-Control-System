@@ -62,7 +62,7 @@ OLEDはPB6/7ソフト時序、書込0x78、ACK無検査で、ハードI2Cでは�
 
 ## 検証と未完成部分
 
-STM32 ファームウェアを ARM GCC 13.3（`-Os`）でコンパイルし、リンクしました（text 20,204 B、data 112 B、bss 4,792 B）。WebAssembly で RFID スロットの有効性と読み戻しエラー、ACK 解析 8 件、イベント・登録・削除処理 18 件、UART のアイドル期間を挟む再受信、AS608 メモ帳の全 16 ページの書き込みチェックサムを確認しました。K210 スクリプトは構文チェックと、登録・SD 入出力に関するホストテスト 5 件に合格しました。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+STM32 ファームウェアを ARM GCC 13.3（`-Os`）でコンパイルし、リンクしました（text 20,168 B、data 112 B、bss 4,792 B）。WebAssembly で RFID スロットの有効性と読み戻しエラー、ACK 解析 8 件、イベント・登録・削除処理 18 件、UART のアイドル期間を挟む再受信、AS608 メモ帳の全 16 ページの書き込みチェックサムを確認しました。K210 スクリプトは構文チェックと、登録・SD 入出力に関するホストテスト 5 件に合格しました。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
 
 指紋登録時は指を置くまで待機します。保存前に応答がタイムアウトすると、`AS608 TIMEOUT` を表示して登録を中止し、再起動まで指紋機能を停止します。対象は 2 回の撮像、2 回の特徴抽出、照合、テンプレート生成です。いずれかがタイムアウトすると、保存要求を送りません。
 

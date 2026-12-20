@@ -346,7 +346,7 @@ int main(void)
 		}
 		case 4:
 			OLED_Clear();
-			OLED_ShowString(2, 1, "  Delete card1");
+			OLED_ShowString(2, 1, "  Delete card");
 			while (1)
 			{
 				keynum = Key_Scan();
@@ -404,7 +404,7 @@ int main(void)
                 HAL_Delay(1000); menu_page = 1; break;
             }
 			OLED_Clear();
-			OLED_ShowString(2, 1, "  Delete finger1");
+			OLED_ShowString(2, 1, "  Delete finger");
 			while (1)
 			{
 				keynum = Key_Scan();

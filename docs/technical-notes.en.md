@@ -62,7 +62,7 @@ OLED bit-bangs PB6/7, sends write address 0x78, and ignores ACK; this is not con
 
 ## Verification and incomplete work
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,204 B, data 112 B, bss 4,792 B). WebAssembly tests covered RFID slot validity and readback failures, 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,168 B, data 112 B, bss 4,792 B). WebAssembly tests covered RFID slot validity and readback failures, 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
 
 The enrollment screen waits for a finger. A timeout before storage displays `AS608 TIMEOUT`, cancels enrollment and disables fingerprint requests until restart. This covers both image captures, both feature extractions, matching and template generation. No store is attempted after a timeout in these steps.
 

@@ -64,7 +64,7 @@ These record the course prototype, not this audit's testing or security approval
 
 ## Checks and troubleshooting
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,204 B, data 112 B, bss 4,792 B). WebAssembly tests covered RFID slot validity and readback failures, 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling.
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,168 B, data 112 B, bss 4,792 B). WebAssembly tests covered RFID slot validity and readback failures, 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling.
 
 The enrollment screen waits for a finger. A timeout before storage displays `AS608 TIMEOUT`, cancels enrollment and disables fingerprint requests until restart.
 
