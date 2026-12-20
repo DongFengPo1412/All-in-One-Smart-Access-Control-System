@@ -345,46 +345,32 @@ int main(void)
 					break;
 				}
 				if (!entry.confirmed || keynum == 2) continue;
-				ID_select = entry.slot;
-				uint8_t ensure = 0;
-				// 录入指纹
-				ensure = GZ_GetImage();
-				if (ensure == 0x00)
-				{
-					ensure = GZ_GenChar(CharBuffer1); // 生成特征
-					if (ensure == 0x00)
-					{
-						ensure = GZ_GetImage();
-						if (ensure == 0x00)
-						{
-							ensure = GZ_GenChar(CharBuffer2); // 生成特征
-							if (ensure == 0x00)
-							{
-								ensure = GZ_Match();
-								if (ensure == 0x00)
-								{
-									ensure = GZ_RegModel();
-									if (ensure == 0x00)
-									{
-										ensure = GZ_StoreChar(CharBuffer2, ID_select); // 储存模板
-										// One confirmed slot permits one store attempt. An absent ACK is ambiguous.
-										char *status = store_status(ensure);
-										printf("Store finger %u: %s\r\n", (unsigned)ID_select, status);
-										OLED_Clear();
-										OLED_ShowString(2, 1, "  Add finger");
-										OLED_ShowString(3, 1, status);
-										if (ensure == 0 && GZ_ValidTempleteNum(&ValidN) == 0)
-											printf("指纹库中有%d个指纹", ValidN);
-										HAL_Delay(3000);
-										menu_page = 1;
-										ID_select = 0;
-										break;
-									}
-								}
-							}
-						}
-					}
+				uint8_t ensure = GZ_PrepareEnrollment();
+				if (ensure == 0xff) {
+				    // A late reply must not be accepted by the next transaction.
+				    fingerprint_ready = 0;
+				    OLED_Clear();
+				    OLED_ShowString(2, 1, "AS608 TIMEOUT");
+				    HAL_Delay(1000);
+				    menu_page = 1;
+				    break;
 				}
+				if (ensure != 0) continue; // e.g. no finger yet
+
+				ID_select = entry.slot;
+				ensure = GZ_StoreChar(CharBuffer2, ID_select); // 储存模板
+				// One confirmed slot permits one store attempt. An absent ACK is ambiguous.
+				char *status = store_status(ensure);
+				printf("Store finger %u: %s\r\n", (unsigned)ID_select, status);
+				OLED_Clear();
+				OLED_ShowString(2, 1, "  Add finger");
+				OLED_ShowString(3, 1, status);
+				if (ensure == 0 && GZ_ValidTempleteNum(&ValidN) == 0)
+					printf("指纹库中有%d个指纹", ValidN);
+				HAL_Delay(3000);
+				menu_page = 1;
+				ID_select = 0;
+				break;
 			}
 			break;
 		}

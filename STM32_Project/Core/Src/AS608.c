@@ -207,6 +207,18 @@ uint8_t GZ_RegModel(void)
 		ensure = 0xff;
 	return ensure;
 }
+
+uint8_t GZ_PrepareEnrollment(void)
+{
+    uint8_t ack = GZ_GetImage();
+    if (!ack) ack = GZ_GenChar(CharBuffer1);
+    if (!ack) ack = GZ_GetImage();
+    if (!ack) ack = GZ_GenChar(CharBuffer2);
+    if (!ack) ack = GZ_Match();
+    if (!ack) ack = GZ_RegModel();
+    return ack;
+}
+
 // 储存模板 GZ_StoreChar
 // 功能:将 CharBuffer1 或 CharBuffer2 中的模板文件存到 PageID 号flash数据库位置。
 // 参数:  BufferID @ref charBuffer1:0x01	charBuffer1:0x02

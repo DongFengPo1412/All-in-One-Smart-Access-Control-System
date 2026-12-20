@@ -64,7 +64,9 @@ These record the course prototype, not this audit's testing or security approval
 
 ## Checks and troubleshooting
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,432 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling.
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,468 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling.
+
+The enrollment screen waits for a finger. A timeout before storage displays `AS608 TIMEOUT`, cancels enrollment and disables fingerprint requests until restart.
 
 The unlock screen keeps polling cards, face events and AS608 replies while a key is held. If a valid reply is pending when the 2 s deadline has elapsed, the controller discards it and retries once from image capture. A missing reply or a second timeout disables fingerprint operations until restart. The GCC build routes `printf` through `__io_putchar` to USART3.
 

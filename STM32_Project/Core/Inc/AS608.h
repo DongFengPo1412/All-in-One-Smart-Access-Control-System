@@ -30,6 +30,8 @@ typedef struct
 
 void GZ_StaGPIO_Init(void);//初始化PA6读状态引脚
 	
+/* Build buffers only. Return the first nonzero ACK or 0xff on timeout. */
+uint8_t GZ_PrepareEnrollment(void);
 uint8_t GZ_GetImage(void); //录入图像 
  
 uint8_t GZ_GenChar(uint8_t BufferID);//生成特征 

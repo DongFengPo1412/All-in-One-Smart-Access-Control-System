@@ -16,7 +16,8 @@ static void capture(uint8_t data)
 
 static uint32_t clock_ms(void) { return now; }
 #define HAL_GetTick() clock_ms()
-#define HAL_Delay(ms) (now += (ms))
+static void delay_ms(unsigned ms);
+#define HAL_Delay(ms) delay_ms(ms)
 #define HAL_UART_Transmit(port, data, size, timeout) capture(*(data))
 #define __get_PRIMASK() 0
 #define __disable_irq() ((void)0)
@@ -38,6 +39,38 @@ static void ack(uint8_t code, int score)
     RX_len = len+9;
     memcpy(aRxBuffer, data, RX_len);
     sent = 0;
+}
+
+/* Deliver a normal ACK up to a selected enrollment stage, then go silent. */
+static unsigned stage, missing;
+static const uint8_t enrollment_commands[] = {1, 2, 1, 2, 3, 5};
+
+static void delay_ms(unsigned ms)
+{
+    now += ms;
+    if (stage < missing && stage < sizeof enrollment_commands &&
+        command == enrollment_commands[stage]) {
+        ++stage;
+        ack(0, -1);
+    }
+}
+
+static int check_enrollment(void)
+{
+    for (missing = 0; missing <= sizeof enrollment_commands; ++missing) {
+        now = stage = sent = 0;
+        uint8_t result = GZ_PrepareEnrollment();
+        if (stage != missing) return 32;
+        if (missing < sizeof enrollment_commands) {
+            if (result != 0xff || now != missing + 2000 ||
+                command != enrollment_commands[missing]) return 33;
+        } else if (result != 0 || now != missing) return 34;
+    }
+    missing = 0;
+    ack(2, -1);
+    if (GZ_PrepareEnrollment() != 2) return 35; // No finger, not a timeout.
+    sent = 0;
+    return 0;
 }
 
 static int check_menu(void)
@@ -105,7 +138,9 @@ static int check_delayed_poll(void)
 
 int run_tests(void)
 {
-    int rc = check_menu();
+    int rc = check_enrollment();
+    if (rc) return rc;
+    rc = check_menu();
     if (rc) return rc;
     rc = check_delayed_poll();
     if (rc) return rc;
