@@ -50,7 +50,7 @@ T=\frac{(719+1)(1999+1)}{72\times10^6}=0.020\,s,\qquad t_{high}=CCR\times10\,\mu
 
 ## 主循环与工程取舍
 
-page0依次检查最新人脸事件、按键、卡片，未发现卡才调用指纹路径；page1为四项管理菜单，page2–5对应卡片／指纹添加删除。20 ms按键去抖后等待松开；应答和失败提示也含阻塞延时。
+开锁页依次检查最新人脸事件、KEY1、卡片，未发现卡片才轮询指纹模块。KEY1 按下和松开各消抖 20 ms，松开后进入菜单，期间主循环继续执行。第 1 页为四项管理菜单，第 2 至 5 页对应卡片和指纹的添加与删除。管理页面仍等待按键松开，结果提示保留固定延时。
 
 开锁页只处理收到不足 1 秒的人脸事件，每条仅生效一次，离开该页即清除待处理事件。删除指纹仅在 AS608 返回 `0x00` 时显示成功，模块拒绝和未收到有效应答分别提示。
 
@@ -62,9 +62,9 @@ OLED是PB6/7软件时序，发送0x78写地址且不检查ACK；不是已配置�
 
 ## 验证与未完成内容
 
-STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,152 B，data 128 B，bss 4,776 B）。WebAssembly 测试覆盖 8 项 ACK 解析、10 项事件与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,276 B，data 128 B，bss 4,776 B）。WebAssembly 测试覆盖 8 项 ACK 解析、10 项事件与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
 
-开锁页轮询 AS608 采集、特征生成和搜索的应答，等待期间继续检查卡片与人脸事件。任一步应答超时 2 秒后，指纹通道停用至下次启动。GCC 构建通过 `__io_putchar` 将 `printf` 输出到 USART3。
+开锁页长按按键时，主循环仍检查卡片、人脸事件和 AS608 应答。若轮询时已到 2 秒期限且缓冲区有有效应答，系统丢弃该应答，从采图开始重试一次。无有效应答或重试仍超时，指纹通道停用至下次启动。GCC 构建通过 `__io_putchar` 将 `printf` 输出到 USART3。
 
 `.ioc` 仅含基础RCC/NVIC，与手写72 MHz和外设配置不一致；重新生成仍不是已验证的恢复方式。构建通过不代表设备端串口时序已验证。
 

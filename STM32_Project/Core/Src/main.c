@@ -114,6 +114,7 @@ int main(void)
 		{
 		case 0:
 			OLED_ShowString(1, 1, "  Please unlock");
+			MenuKey menu_key = {0};
 			face_listen(&face_event, 1);
 			while (1)
 			{
@@ -131,7 +132,7 @@ int main(void)
 					break;
 				}
 				// 检测按键是否按下
-				keynum = Key_Scan();
+				keynum = Key_PollMenu(&menu_key);
 				if (keynum == 1)
 				{
 					menu_page = 1;

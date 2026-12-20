@@ -1,4 +1,4 @@
-#include "main.h" // Device header
+#include "key.h"
 
 void Key_Init(void)
 {
@@ -10,6 +10,21 @@ void Key_Init(void)
     GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
     GPIO_InitStruct.Pull = GPIO_PULLUP;
     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+}
+
+/* Only KEY1 opens the menu. Debounce both edges without delaying the
+ * unlock loop, and emit one event on release as in the menu scanner. */
+uint8_t Key_PollMenu(MenuKey *key)
+{
+    uint32_t now = HAL_GetTick();
+    uint8_t pressed = HAL_GPIO_ReadPin(GPIOB, key1_Pin) == GPIO_PIN_RESET;
+    if (pressed != key->sampled) {
+        key->sampled = pressed;
+        key->changed_at = now;
+    }
+    if (pressed == key->stable || now - key->changed_at < 20u) return 0;
+    key->stable = pressed;
+    return !pressed;
 }
 
 uint8_t Key_Scan(void)

@@ -50,7 +50,7 @@ CCR 50/175 therefore produce 0.5/1.75 ms, not the old CCR 500/1500 values or cal
 
 ## Main-loop behavior and tradeoffs
 
-Page 0 checks the latest face event, key, card, then fingerprints when no card is detected. Page 1 selects four management items; pages 2–5 add/delete cards/fingerprints. Keys wait 20 ms and block until release; response/failure screens also delay.
+Page 0 checks the latest face event, KEY1 and the card reader, then polls the fingerprint module if no card is detected. KEY1 uses a 20 ms debounce on each edge and opens the menu on release without blocking the unlock loop. Page 1 selects one of four operations. Pages 2–5 add or delete cards and fingerprints. Management screens still wait for key release, and result screens use fixed delays.
 
 The unlock screen accepts each face event once, within 1 s of receipt. Leaving the screen clears pending events. Fingerprint deletion reports success only for an AS608 confirmation code of `0x00`. A rejected request and a missing reply produce distinct messages.
 
@@ -62,9 +62,9 @@ OLED bit-bangs PB6/7, sends write address 0x78, and ignores ACK; this is not con
 
 ## Verification and incomplete work
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,152 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 10 access and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,276 B, data 128 B, bss 4,776 B). WebAssembly tests covered 8 ACK parser cases, 10 access and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check. [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
 
-The unlock screen polls AS608 capture, feature extraction and search while continuing to check cards and face events. A 2 s reply timeout disables fingerprint operations until restart. The GCC build routes `printf` through `__io_putchar` to USART3.
+The unlock screen keeps polling cards, face events and AS608 replies while a key is held. If a valid reply is pending when the 2 s deadline has elapsed, the controller discards it and retries once from image capture. A missing reply or a second timeout disables fingerprint operations until restart. The GCC build routes `printf` through `__io_putchar` to USART3.
 
 The `.ioc` contains basic RCC/NVIC only, zero peripherals, and 8 MHz clocks, unlike handwritten 72 MHz/peripheral source. Regeneration is not a verified recovery method. The ARM GCC link is verified; CubeIDE regeneration and physical UART timing are not.
 

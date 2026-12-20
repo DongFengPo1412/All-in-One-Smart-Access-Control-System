@@ -14,13 +14,18 @@ static void capture(uint8_t data)
     if (sent++ == 9) command = data;
 }
 
-#define HAL_GetTick() now
+static uint32_t clock_ms(void) { return now; }
+#define HAL_GetTick() clock_ms()
 #define HAL_Delay(ms) (now += (ms))
 #define HAL_UART_Transmit(port, data, size, timeout) capture(*(data))
 #define __get_PRIMASK() 0
 #define __disable_irq() ((void)0)
 #define __enable_irq() ((void)0)
 #include "../STM32_Project/Core/Src/AS608.c"
+
+static uint16_t held;
+#define HAL_GPIO_ReadPin(port, pin) ((held & (pin)) ? GPIO_PIN_RESET : GPIO_PIN_SET)
+#include "../STM32_Project/Core/Src/key.c"
 
 static void ack(uint8_t code, int score)
 {
@@ -35,8 +40,75 @@ static void ack(uint8_t code, int score)
     sent = 0;
 }
 
+static int check_menu(void)
+{
+    SearchResult match;
+    const uint16_t keys[] = {key1_Pin, key2_Pin, key3_Pin, key4_Pin};
+    for (unsigned i = 0; i < 4; ++i) {
+        MenuKey key = {0};
+        FaceEvent face = {0};
+        face_listen(&face, 1);
+        held = keys[i];
+        uint32_t start = UINT32_MAX - 15;
+        for (unsigned ms = 0; ms <= 2240; ++ms) {
+            now = start + ms;
+            if (ms == 100 || ms == 1900) face_notify(&face, now);
+            if (face_take(&face, now) != (ms == 100 || ms == 1900)) return 16;
+            // A short contact bounce at release must not emit a second key.
+            if (ms == 2200 || ms == 2205) held = 0;
+            if (ms == 2203) held = keys[i];
+            if (Key_PollMenu(&key) != (i == 0 && ms == 2225)) return 17;
+            if (now != start + ms) return 18;
+            if (ms % 51 == 50) ack(2, -1);
+            if (GZ_PollUnlock(&match) != FP_PENDING) return 19;
+            if (ms % 51 == 50 && RX_len) return 20;
+        }
+        ack(2, -1);
+        if (!GZ_EndUnlock()) return 21;
+    }
+    return 0;
+}
+
+static int check_delayed_poll(void)
+{
+    SearchResult match = {0};
+    for (unsigned stage = 0; stage < 3; ++stage) {
+        for (unsigned attempt = 0; attempt < 2; ++attempt) {
+            sent = 0;
+            if (GZ_PollUnlock(&match) != FP_PENDING || command != 1) return 22;
+            for (unsigned i = 0; i < stage; ++i) {
+                ack(0, -1);
+                if (GZ_PollUnlock(&match) != FP_PENDING) return 23;
+            }
+            now += 50;
+            ack(0, stage == 2 ? 110 : -1);
+            now += 2150;
+            FingerprintStatus expected = attempt ? FP_TIMEOUT : FP_PENDING;
+            if (GZ_PollUnlock(&match) != expected || RX_len || match.mathscore) return 24;
+        }
+        if (!GZ_EndUnlock()) return 25;
+    }
+    /* A fresh capture may succeed after the stale result was discarded. */
+    if (GZ_PollUnlock(&match) != FP_PENDING) return 26;
+    ack(2, -1);
+    now += 2000;
+    if (GZ_PollUnlock(&match) != FP_PENDING || RX_len) return 27;
+    if (GZ_PollUnlock(&match) != FP_PENDING || command != 1) return 28;
+    ack(0, -1);
+    if (GZ_PollUnlock(&match) != FP_PENDING || command != 2) return 29;
+    ack(0, -1);
+    if (GZ_PollUnlock(&match) != FP_PENDING || command != 0x1b) return 30;
+    ack(0, 115);
+    if (GZ_PollUnlock(&match) != FP_RESULT || match.mathscore != 115) return 31;
+    return 0;
+}
+
 int run_tests(void)
 {
+    int rc = check_menu();
+    if (rc) return rc;
+    rc = check_delayed_poll();
+    if (rc) return rc;
     SearchResult result;
     FaceEvent face = {0};
     face_listen(&face, 1);

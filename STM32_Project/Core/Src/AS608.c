@@ -475,6 +475,7 @@ uint8_t GZ_HighSpeedSearch(uint8_t BufferID, uint16_t StartPage, uint16_t PageNu
  * and returns to the card / face checks without waiting for a reply. */
 enum { POLL_IDLE, POLL_IMAGE, POLL_FEATURE, POLL_SEARCH };
 static uint8_t unlock_stage;
+static uint8_t unlock_retried;
 static uint32_t request_tick;
 #define ACK_TIMEOUT_MS 2000u
 
@@ -489,13 +490,21 @@ FingerprintStatus GZ_PollUnlock(SearchResult *result)
     }
 
     uint8_t stage = unlock_stage;
+    uint8_t *ack = TakeAck(stage == POLL_SEARCH ? 5 : 1);
     if (HAL_GetTick() - request_tick >= ACK_TIMEOUT_MS) {
         unlock_stage = POLL_IDLE;
+        /* A delayed poll may find a complete reply. Discard it, even on a
+         * match, and restart from capture once. Without an ACK there is
+         * no safe boundary between commands on this untagged protocol. */
+        if (ack && !unlock_retried) {
+            unlock_retried = 1;
+            return FP_PENDING;
+        }
         return FP_TIMEOUT;
     }
-    uint8_t *ack = TakeAck(stage == POLL_SEARCH ? 5 : 1);
     if (!ack) return FP_PENDING;
     unlock_stage = POLL_IDLE;
+    if (ack[9] != 0 || stage == POLL_SEARCH) unlock_retried = 0;
     if (ack[9] != 0) return stage == POLL_SEARCH ? FP_REJECTED : FP_PENDING;
     if (stage == POLL_SEARCH) {
         result->pageID = ((uint16_t)ack[10] << 8) | ack[11];
@@ -517,6 +526,7 @@ FingerprintStatus GZ_PollUnlock(SearchResult *result)
  * before allowing enrollment or deletion to issue another command. */
 uint8_t GZ_EndUnlock(void)
 {
+    unlock_retried = 0;
     if (unlock_stage == POLL_IDLE) return 1;
     unlock_stage = POLL_IDLE;
     for (;;) {
