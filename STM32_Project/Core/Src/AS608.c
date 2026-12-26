@@ -50,7 +50,6 @@ static void SendCheck(uint16_t check)
 	Com_SendData(check);
 }
 // 判断中断接收的数组有没有应答包
-// waittime为等待中断接收数据的时间（单位1ms）
 // 返回值：数据包首地址
 extern volatile uint16_t RX_len;
 static uint8_t *TakeAck(uint16_t minimum_payload)
@@ -66,14 +65,17 @@ static uint8_t *TakeAck(uint16_t minimum_payload)
     return as608_find_ack(packet, count, AS608Addr, minimum_payload);
 }
 
-static uint8_t *JudgeStr(uint16_t waittime, uint16_t minimum_payload)
+static uint8_t *JudgeStr(uint16_t timeout_ms, uint16_t minimum_payload)
 {
-    while (waittime--) {
-        HAL_Delay(1);
+    /* HAL_Delay(1) can span more than one tick. Compare elapsed time even
+     * across tick wrap and do not consume late replies as successful ACKs. */
+    uint32_t start = HAL_GetTick();
+    for (;;) {
         uint8_t *p = TakeAck(minimum_payload);
+        if (HAL_GetTick() - start >= timeout_ms) return 0;
         if (p) return p;
+        HAL_Delay(1);
     }
-    return 0;
 }
 
 // 录入图像 GZ_GetImage

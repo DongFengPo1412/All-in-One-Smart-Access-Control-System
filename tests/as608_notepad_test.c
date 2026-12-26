@@ -15,7 +15,9 @@ static void capture(uint8_t data)
 }
 
 #define HAL_UART_Transmit(port, data, size, timeout) capture(*(data))
-#define HAL_Delay(ms) ((void)0)
+static uint32_t ticks;
+#define HAL_GetTick() ticks
+#define HAL_Delay(ms) (ticks += (ms) + 1u)
 #define __get_PRIMASK() 0
 #define __disable_irq() ((void)0)
 #define __enable_irq() ((void)0)

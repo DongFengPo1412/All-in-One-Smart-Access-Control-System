@@ -351,8 +351,10 @@ int main(void)
 		case 4:
 			OLED_Clear();
 			OLED_ShowString(2, 1, "  Delete card");
+			OLED_ShowString(3, 1, "Slot ");
 			while (1)
 			{
+				OLED_ShowNum(3, 6, ID_select, 1);
 				keynum = Key_Scan();
 				if (keynum == 1)
 				{
@@ -384,22 +386,6 @@ int main(void)
 					menu_page = 0;
 					break;
 				}
-				if (ID_select == 0)
-				{
-					OLED_ShowString(3, 1, "   Card 0");
-				}
-				else if (ID_select == 1)
-				{
-					OLED_ShowString(3, 1, "   Card 1");
-				}
-				else if (ID_select == 2)
-				{
-					OLED_ShowString(3, 1, "   Card 2");
-				}
-				else if (ID_select == 3)
-				{
-					OLED_ShowString(3, 1, "   Card 3");
-				}
 			}
 			break;
 		case 5:
@@ -409,8 +395,10 @@ int main(void)
             }
 			OLED_Clear();
 			OLED_ShowString(2, 1, "  Delete finger");
+			OLED_ShowString(3, 1, "Slot ");
 			while (1)
 			{
+				OLED_ShowNum(3, 6, ID_select, 1);
 				keynum = Key_Scan();
 				if (keynum == 1)
 				{
@@ -440,22 +428,6 @@ int main(void)
 				{
 					menu_page = 0;
 					break;
-				}
-				if (ID_select == 0)
-				{
-					OLED_ShowString(3, 1, "   Finger 0");
-				}
-				else if (ID_select == 1)
-				{
-					OLED_ShowString(3, 1, "   Finger 1");
-				}
-				else if (ID_select == 2)
-				{
-					OLED_ShowString(3, 1, "   Finger 2");
-				}
-				else if (ID_select == 3)
-				{
-					OLED_ShowString(3, 1, "   Finger 3");
 				}
 			}
 			break;

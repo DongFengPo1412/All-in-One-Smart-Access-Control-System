@@ -71,11 +71,15 @@ static int check_managed_slots(void)
 
 /* Deliver a normal ACK up to a selected enrollment stage, then go silent. */
 static unsigned stage, missing;
+static uint32_t ack_at;
+static int timed_ack;
 static const uint8_t enrollment_commands[] = {1, 2, 1, 2, 3, 5};
 
 static void delay_ms(unsigned ms)
 {
-    now += ms;
+    /* STM32F1 HAL adds one tick to a finite delay at 1 kHz. */
+    now += ms + 1u;
+    if (timed_ack && now == ack_at) ack(0, -1);
     if (stage < missing && stage < sizeof enrollment_commands &&
         command == enrollment_commands[stage]) {
         ++stage;
@@ -90,9 +94,9 @@ static int check_enrollment(void)
         uint8_t result = GZ_PrepareEnrollment();
         if (stage != missing) return 32;
         if (missing < sizeof enrollment_commands) {
-            if (result != 0xff || now != missing + 2000 ||
+            if (result != 0xff || now != 2 * missing + 2000 ||
                 command != enrollment_commands[missing]) return 33;
-        } else if (result != 0 || now != missing) return 34;
+        } else if (result != 0 || now != 2 * missing) return 34;
     }
     missing = 0;
     ack(2, -1);
@@ -177,6 +181,18 @@ static int check_management_timeout(void)
     ack(0, -1);
     if (GZ_DeletChar(1, 1)) return 39;
 
+    /* A reply observed at the deadline is late, even across tick wrap. */
+    timed_ack = 1;
+    for (unsigned elapsed = 1998; elapsed <= 2000; elapsed += 2) {
+        uint32_t start = UINT32_MAX - 500;
+        now = start;
+        ack_at = start + elapsed;
+        uint8_t code = GZ_DeletChar(0, 1);
+        if (code != (elapsed < 2000 ? 0 : 0xff) || now - start != elapsed) return 48;
+        RX_len = 0;
+    }
+    timed_ack = 0;
+
     for (int op = 0; op < 3; ++op) {
         management_timeout = 0; // independent cold starts
         sent = now = 0;
@@ -184,9 +200,9 @@ static int check_management_timeout(void)
                          op == 1 ? GZ_StoreChar(CharBuffer2, 0) :
                                    GZ_ValidTempleteNum(&count);
         if (result != 0xff || now != 2000 || count != 2) return 40;
-        delay_ms(1);
+        ++now;
         ack(0, op == 2 ? 0 : -1);
-        delay_ms(2999);
+        now += 2999;
         if (GZ_DeletChar(1, 1) != 0xff || GZ_StoreChar(CharBuffer2, 1) != 0xff ||
             GZ_ValidTempleteNum(&count) != 0xff || sent || now != 5000 || count != 2) return 41;
         RX_len = 0;

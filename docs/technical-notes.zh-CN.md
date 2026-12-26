@@ -62,9 +62,11 @@ OLED是PB6/7软件时序，发送0x78写地址且不检查ACK；不是已配置�
 
 ## 验证与未完成内容
 
-STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,272 B，data 112 B，bss 4,800 B）。WebAssembly 测试覆盖 RFID 槽位有效性和回读失败、8 项 ACK 解析、18 项事件、登记与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查及 5 项登记和 SD 读写的主机测试。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,144 B，data 112 B，bss 4,800 B）。WebAssembly 测试覆盖 RFID 槽位有效性和回读失败、8 项 ACK 解析、18 项事件、登记与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查及 5 项登记和 SD 读写的主机测试。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
 
-指纹录入时，未检测到手指会继续等待。写入前若应答超时，屏幕显示 `AS608 TIMEOUT`，本次录入取消，指纹通道停用至重启。超时检查覆盖两次采图、两次特征提取、匹配和模板生成。任一步超时均不发起存储。写入、删除或读取模板数量超时也会停用指纹通道至重启，避免将迟到的应答误认成下一条命令的结果。刷卡和人脸通道不受影响。
+[删除菜单测试](../tests/test_delete_menu.py)覆盖进入页面后立即确认、切换槽位、循环回到 0 和两种退出操作。[应答测试](../tests/as608_unlock_test.c)模拟 HAL 的额外等待节拍与计时器回绕，检查在 1,998 ms 读到的应答有效，达到 2,000 ms 时按超时处理。
+
+AS608 登记、存储、删除和模板计数各按 HAL 计时器的毫秒差判断单条指令的 2 秒应答期限。指纹录入时，未检测到手指会继续等待。写入前若应答超时，屏幕显示 `AS608 TIMEOUT`，本次录入取消，指纹通道停用至重启。超时检查覆盖两次采图、两次特征提取、匹配和模板生成。任一步超时均不发起存储。写入、删除或读取模板数量超时也会停用指纹通道至重启，避免将迟到的应答误认成下一条命令的结果。刷卡和人脸通道不受影响。
 
 开锁页长按按键时，主循环仍检查卡片、人脸事件和 AS608 应答。若轮询时已到 2 秒期限且缓冲区有有效应答，系统丢弃该应答，从采图开始重试一次。无有效应答或重试仍超时，指纹通道停用至下次启动。GCC 构建通过 `__io_putchar` 将 `printf` 输出到 USART3。
 
