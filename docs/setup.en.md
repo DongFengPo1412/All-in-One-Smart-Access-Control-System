@@ -52,7 +52,7 @@ Existing local `K210_Project/data.txt` is ignored and absent from clones. Do not
 
 ## Operation and historical photos
 
-From access mode, use Key1 to open the menu or cycle through options and Key2 to select an option. On either enrollment page, use Key1 to select slot 0–3 and press Key2 again to authorize overwriting that slot. Present the card or finger when prompted. Changing slots cancels confirmation. Key3 returns to the menu and Key4 to the home screen, both discarding the selection. If the fingerprint ACK is missing, check the slot before confirming again. For face enrollment, show one face and press the K210 button. Check the SD file and restart after a storage error. STM32 does not provide working remote face enrollment/clear.
+From access mode, use Key1 to open the menu or cycle through options and Key2 to select an option. On either enrollment page, use Key1 to select slot 0–3 and press Key2 again to authorize overwriting that slot. Present the card or finger when prompted. Changing slots cancels confirmation. Key3 returns to the menu and Key4 to the home screen, both discarding the selection. If no valid reply arrives for a fingerprint write, the fingerprint channel stays disabled until restart. Restart the controller and check the selected slot and its contents before deciding whether to write again. For face enrollment, show one face and press the K210 button. Check the SD file and restart after a storage error. STM32 does not provide working remote face enrollment/clear.
 
 | Historical card | Historical fingerprint | Historical face |
 | :---: | :---: | :---: |
