@@ -30,7 +30,7 @@ Branches are polled rather than all authentication running concurrently. Any acc
 | Feature | Current source |
 | :--- | :--- |
 | Card access | Request and level-one anticollision return a four-byte UID. Only active records in the four slots participate in matching. Erased and deleted slots are excluded. |
-| Fingerprint access/management | USART1 at 57600; module capture, features, two captures/matching, template storage/search; unlock score strictly above 100. |
+| Fingerprint access and management | USART1 at 57600 baud. The AS608 captures images, extracts features and combines two samples. Enrollment and lookup use slots 0–3. Unlocking requires an in-range match with a score above 100. |
 | Face access/enrollment | K210 YOLO2 API, five-point affine alignment, encoded features/library comparison; score strictly above 80 sends `1`; the local button enrolls a single detected face after a complete SD write. |
 | Interaction/storage | The four-key OLED menu requires confirmation before enrolling a card or fingerprint in slots 0–3. Each fingerprint confirmation permits one store request. The delete menu shows the selected slot below the card or fingerprint heading. UIDs reside in STM32 Flash, face features on SD, and templates in the fingerprint module. |
 | Lock demonstration | Two TIM4_CH4 PWM settings, blocking 3000 ms hold, then reset; servo mock mechanism. |
@@ -43,7 +43,7 @@ Branches are polled rather than all authentication running concurrently. Any acc
 
 [Historical demonstration](https://www.bilibili.com/video/BV1qi3UzGEwH) and photos show the prototype, not measured sub-100 ms latency, FAR/FRR, or long-term reliability.
 
-ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,256 B, data 112 B, bss 4,800 B). WebAssembly tests covered RFID slot validity and readback failures, 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling.
+ARM GCC 13.3 (`-Os`) compiled and linked the STM32 firmware (text 20,272 B, data 112 B, bss 4,800 B). WebAssembly tests covered RFID slot validity and readback failures, 8 ACK parser cases, 18 access, enrollment and deletion checks, UART rearming across idle gaps and AS608 notepad checksums for all 16 pages. The K210 script passed a syntax check and five host tests of enrollment and SD handling.
 
 The enrollment screen waits for a finger. A timeout before storage displays `AS608 TIMEOUT`, cancels enrollment and disables fingerprint requests until restart. A timeout while storing or deleting a template or reading the template count also disables fingerprint requests until restart. This keeps a late reply from confirming the next command. If storage times out, restart the controller and check whether the template was saved in the selected slot before authorizing another write. Card and face recognition remain available.
 

@@ -24,7 +24,7 @@
 
 **刷卡：** 主循环只调用`PcdRequest`、`PcdAnticoll`并比较UID。防冲突读取四字节及BCC异或校验；驱动另有选卡、CRC计算、扇区认证／读写函数，但当前开锁不调用这些来证明加密认证，也未实现完整多卡二叉树遍历。
 
-**指纹：** MCU封装EF01头、地址、包标识、长度、命令和加法校验和。特征和搜索在模块内部，不能把虚构的细节点图匹配公式写成MCU自研算法。录入两次生成缓冲1/2、Match、RegModel、StoreChar；UI 使用 0–3 槽。一次确认只发一次存储请求，缺少有效 ACK 时结果待核对。菜单显示结果，只有查询成功时串口才打印模板数。搜索区间0起300项，成功且`mathscore>100`开锁，这不是百分比。
+**指纹：** MCU 封装 EF01 包头、地址、包标识、长度、命令和累加校验和。AS608 负责特征提取和搜索。两次采集分别写入缓冲区 1、2，再执行 `Match`、`RegModel` 和 `StoreChar`。每次确认只发送一次存储请求，缺少有效 ACK 时结果待核对。菜单显示操作结果，只有查询成功时串口才打印模板数。开锁搜索从 0 号槽开始，共 4 个槽，与登记菜单一致。驱动再次检查返回槽号，仅在匹配成功、槽号在 0–3 内且 `mathscore > 100` 时开锁。分数为模块给出的匹配值，不代表百分比。
 
 **人脸：** 调用KPU YOLO2检测、关键点网络、五点仿射对齐、特征网络、`face_encode/face_compare`。代码注释称196维，但缺少网络结构／训练和输出维度核验，不扩写成自主训练或确定的余弦归一化公式。阈值是SDK得分`>80`，不是余弦0.72，也不是80%准确率。无活体、防照片和FAR／FRR实验。
 
@@ -62,7 +62,7 @@ OLED是PB6/7软件时序，发送0x78写地址且不检查ACK；不是已配置�
 
 ## 验证与未完成内容
 
-STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,256 B，data 112 B，bss 4,800 B）。WebAssembly 测试覆盖 RFID 槽位有效性和回读失败、8 项 ACK 解析、18 项事件、登记与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查及 5 项登记和 SD 读写的主机测试。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
+STM32 固件通过 ARM GCC 13.3（`-Os`）编译和链接（text 20,272 B，data 112 B，bss 4,800 B）。WebAssembly 测试覆盖 RFID 槽位有效性和回读失败、8 项 ACK 解析、18 项事件、登记与删除状态检查、串口空闲间隔前后的接收重装，以及 AS608 记事本 16 个页号的写入校验和。K210 脚本通过语法检查及 5 项登记和 SD 读写的主机测试。 [access_events_test.c](../tests/access_events_test.c) · [uart_idle_test.c](../tests/uart_idle_test.c) · [as608_notepad_test.c](../tests/as608_notepad_test.c) · [as608_unlock_test.c](../tests/as608_unlock_test.c)
 
 指纹录入时，未检测到手指会继续等待。写入前若应答超时，屏幕显示 `AS608 TIMEOUT`，本次录入取消，指纹通道停用至重启。超时检查覆盖两次采图、两次特征提取、匹配和模板生成。任一步超时均不发起存储。写入、删除或读取模板数量超时也会停用指纹通道至重启，避免将迟到的应答误认成下一条命令的结果。刷卡和人脸通道不受影响。
 

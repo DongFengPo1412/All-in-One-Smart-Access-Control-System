@@ -357,7 +357,7 @@ int main(void)
 				if (keynum == 1)
 				{
 					ID_select++;
-					if (ID_select > 3)
+					if (ID_select >= ACCESS_SLOT_COUNT)
 						ID_select = 0;
 				}
 				else if (keynum == 2)
@@ -415,7 +415,7 @@ int main(void)
 				if (keynum == 1)
 				{
 					ID_select++;
-					if (ID_select > 3)
+					if (ID_select >= ACCESS_SLOT_COUNT)
 						ID_select = 0;
 				}
 				else if (keynum == 2)
@@ -550,7 +550,7 @@ int press_FR(void)
         return -1;
     }
     OLED_Clear();
-    if (status == FP_RESULT && match.mathscore > 100) {
+    if (status == FP_RESULT && match.pageID < ACCESS_SLOT_COUNT && match.mathscore > 100) {
         OLED_ShowString(1, 1, "Unlock success");
         OLED_ShowString(2, 1, "Finger ID:");
         OLED_ShowNum(2, 12, match.pageID, 1);

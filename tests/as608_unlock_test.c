@@ -8,9 +8,10 @@ uint8_t aRxBuffer[RXBUFFERSIZE_UART1];
 volatile uint16_t RX_len;
 static uint32_t now;
 static unsigned sent;
-static uint8_t command;
+static uint8_t command, request[17];
 static void capture(uint8_t data)
 {
+    if (sent < sizeof request) request[sent] = data;
     if (sent++ == 9) command = data;
 }
 
@@ -28,10 +29,10 @@ static uint16_t held;
 #define HAL_GPIO_ReadPin(port, pin) ((held & (pin)) ? GPIO_PIN_RESET : GPIO_PIN_SET)
 #include "../STM32_Project/Core/Src/key.c"
 
-static void ack(uint8_t code, int score)
+static void ack_page(uint8_t code, int score, uint16_t page)
 {
     uint8_t len = score < 0 ? 3 : 7;
-    uint8_t data[] = {0xef,1,255,255,255,255,7,0,len,code,0,2,0,(uint8_t)score,0,0};
+    uint8_t data[] = {0xef,1,255,255,255,255,7,0,len,code,page >> 8,(uint8_t)page,0,(uint8_t)score,0,0};
     uint16_t sum = 0;
     for (unsigned i=6; i<7u+len; ++i) sum += data[i];
     data[7+len] = sum >> 8;
@@ -39,6 +40,33 @@ static void ack(uint8_t code, int score)
     RX_len = len+9;
     memcpy(aRxBuffer, data, RX_len);
     sent = 0;
+}
+
+static void ack(uint8_t code, int score)
+{
+    ack_page(code, score, 2);
+}
+
+static int check_managed_slots(void)
+{
+    const uint16_t pages[] = {0, 1, 2, 3, 4, 256, 299};
+    for (unsigned i = 0; i < sizeof pages / sizeof pages[0]; ++i) {
+        SearchResult result = {0};
+        sent = 0;
+        if (GZ_PollUnlock(&result) != FP_PENDING || command != 1) return 42;
+        ack(0, -1);
+        if (GZ_PollUnlock(&result) != FP_PENDING || command != 2) return 43;
+        ack(0, -1);
+        if (GZ_PollUnlock(&result) != FP_PENDING || command != 0x1b) return 44;
+        if (sent != sizeof request || request[11] || request[12] ||
+            request[13] || request[14] != 4) return 45;
+        ack_page(0, 115, pages[i]);
+        FingerprintStatus status = GZ_PollUnlock(&result);
+        if (pages[i] < 4) {
+            if (status != FP_RESULT || result.pageID != pages[i] || result.mathscore != 115) return 46;
+        } else if (status != FP_REJECTED || result.mathscore) return 47;
+    }
+    return 0;
 }
 
 /* Deliver a normal ACK up to a selected enrollment stage, then go silent. */
@@ -169,6 +197,8 @@ static int check_management_timeout(void)
 int run_tests(void)
 {
     int rc = check_enrollment();
+    if (rc) return rc;
+    rc = check_managed_slots();
     if (rc) return rc;
     rc = check_menu();
     if (rc) return rc;

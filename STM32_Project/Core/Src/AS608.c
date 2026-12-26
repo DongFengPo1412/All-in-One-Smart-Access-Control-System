@@ -2,6 +2,7 @@
 #include "as608_packet.h"
 #include "main.h"
 #include "AS608.h"
+#include "access_events.h"
 #include "usart.h"
 #include "stdio.h"
 uint32_t AS608Addr = 0XFFFFFFFF; // д╛хо
@@ -518,7 +519,9 @@ FingerprintStatus GZ_PollUnlock(SearchResult *result)
     if (ack[9] != 0 || stage == POLL_SEARCH) unlock_retried = 0;
     if (ack[9] != 0) return stage == POLL_SEARCH ? FP_REJECTED : FP_PENDING;
     if (stage == POLL_SEARCH) {
-        result->pageID = ((uint16_t)ack[10] << 8) | ack[11];
+        uint16_t page = ((uint16_t)ack[10] << 8) | ack[11];
+        if (page >= ACCESS_SLOT_COUNT) return FP_REJECTED;
+        result->pageID = page;
         result->mathscore = ((uint16_t)ack[12] << 8) | ack[13];
         return FP_RESULT;
     }
@@ -526,7 +529,7 @@ FingerprintStatus GZ_PollUnlock(SearchResult *result)
         RequestGenChar(CharBuffer1);
         unlock_stage = POLL_FEATURE;
     } else {
-        RequestHighSpeedSearch(CharBuffer1, 0, 300);
+        RequestHighSpeedSearch(CharBuffer1, 0, ACCESS_SLOT_COUNT);
         unlock_stage = POLL_SEARCH;
     }
     request_tick = HAL_GetTick();

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#define ACCESS_SLOT_COUNT 4u
 #define FACE_EVENT_TTL_MS 1000u
 
 typedef struct {
@@ -48,7 +49,7 @@ typedef struct {
 static inline void enrollment_key(Enrollment *entry, uint8_t key)
 {
     if (key == 1) {
-        entry->slot = (entry->slot + 1u) % 4u;
+        entry->slot = (entry->slot + 1u) % ACCESS_SLOT_COUNT;
         entry->confirmed = 0;
     } else if (key == 2) {
         entry->confirmed = 1;
